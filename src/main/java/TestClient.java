@@ -7,6 +7,9 @@ import java.net.URI;
 import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import javax.websocket.*;
 
@@ -14,9 +17,15 @@ import javax.websocket.*;
 public class TestClient {
     private static final int BUFFER_SIZE = 1024; // Размер буфера для частичных сообщений
     private static CountDownLatch latch = new CountDownLatch(1);
+    private static final String DEVICEID = "device-123";
+    private static final String IPWS = "172.16.42.2";
+    private static final String PORTWS = "8080";
+
+    private Session session; // Сохраняем сессию для использования в обработчике сообщений
 
     @OnOpen
     public void onOpen(Session session) {
+        this.session = session; // Сохраняем сессию
         try {
             System.out.println("Connected to server.");
         } catch (Exception e) {
@@ -24,13 +33,29 @@ public class TestClient {
         }
     }
 
-    @OnMessage
-    public void onMessage(String message, Session session) {
-        System.out.println("Received message: " + message);
+    private String modifyHtmlPaths(String htmlContent) {
+        return htmlContent.replace("href=\"/", "href=\"/p/" + DEVICEID + "/")
+                          .replace("src=\"/", "src=\"/p/" + DEVICEID + "/");
+    }
+
+    private void logClient(String logs) {
+        System.err.print("websocket-client Logs: ");
+        System.out.println(logs);
+    }
+
+    public void onMessage(String message) {
+        logClient("Received message: " + message);
 
         if (message.startsWith("GET")) {
             // Это запрос к ресурсу
             String resourcePath = message.split(" ")[1]; // Получаем путь к ресурсу
+            logClient("onMessage: resourcePath = " + resourcePath);
+
+            // Удаляем префикс /proxy/device-123/
+            if (resourcePath.startsWith("/p/" + DEVICEID + "/")) {
+                resourcePath = resourcePath.replace("/p/" + DEVICEID + "/", "/");
+            }
+
             try {
                 // Запрашиваем ресурс с локального сервера
                 byte[] resourceData = fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
@@ -39,19 +64,26 @@ public class TestClient {
                 String httpResponse = "HTTP/1.1 200 OK\r\n"
                         + "Content-Type: " + getContentType(resourcePath) + "\r\n"
                         + "Content-Length: " + resourceData.length + "\r\n"
-                        + "\r\n"
-                        + new String(resourceData, StandardCharsets.UTF_8);
+                        + "\r\n";
+
+                // Отправляем заголовки и тело в бинарном виде
+                byte[] headerBytes = httpResponse.getBytes(StandardCharsets.UTF_8);
+                byte[] responseBytes = new byte[headerBytes.length + resourceData.length];
+                System.arraycopy(headerBytes, 0, responseBytes, 0, headerBytes.length);
+                System.arraycopy(resourceData, 0, responseBytes, headerBytes.length, resourceData.length);
 
                 // Отправляем ответ серверу
-                session.getBasicRemote().sendText(httpResponse);
+                sendBinaryMessage(this.session, responseBytes);
             } catch (Exception e) {
                 e.printStackTrace();
             }
         } else {
             // Это запрос к HTML-странице
             String pageContent = fetchPageFromLocalServer("http://localhost:80");
+            pageContent = modifyHtmlPaths(pageContent); // Модифицируем пути
+
             try {
-                System.out.println("Отправляем страницу на сервер.");
+                logClient("Отправляем страницу на сервер.");
 
                 // Формируем HTTP-ответ с заголовком и телом
                 String httpResponse = "HTTP/1.1 200 OK\r\n"
@@ -60,8 +92,8 @@ public class TestClient {
                         + "\r\n"
                         + pageContent;
 
-                // Отправляем содержимое страницы через WebSocket по частям
-                sendMessageInParts(session, httpResponse);
+                // Отправляем содержимое страницы через WebSocket в бинарном виде
+                sendBinaryMessage(this.session, httpResponse.getBytes(StandardCharsets.UTF_8));
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -70,7 +102,7 @@ public class TestClient {
 
     @OnClose
     public void onClose(Session session, CloseReason closeReason) {
-        System.out.println("Connection closed: " + closeReason.getReasonPhrase());
+        logClient("Connection closed: " + closeReason.getReasonPhrase());
     }
 
     private String fetchPageFromLocalServer(String urlString) {
@@ -128,32 +160,61 @@ public class TestClient {
         }
     }
 
-    private void sendMessageInParts(Session session, String message) {
+    private void sendBinaryMessage(Session session, byte[] data) {
         try {
-            byte[] data = message.getBytes(StandardCharsets.UTF_8);
             int length = data.length;
             int offset = 0;
 
             while (offset < length) {
                 int chunkSize = Math.min(BUFFER_SIZE, length - offset);
                 ByteBuffer chunk = ByteBuffer.wrap(data, offset, chunkSize);
-                System.out.println("Отправка части: " + chunkSize + " байт");
+                logClient("Отправка части: " + chunkSize + " байт");
                 session.getBasicRemote().sendBinary(chunk, false); // Отправляем бинарные данные
                 offset += chunkSize;
             }
 
-            System.out.println("Отправка завершающей части");
+            logClient("Отправка завершающей части");
             session.getBasicRemote().sendBinary(ByteBuffer.allocate(0), true); // Завершаем отправку
-            System.out.println("завершающая часть отправлена");
+            logClient("завершающая часть отправлена");
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+
+    public static class CustomConfigurator extends ClientEndpointConfig.Configurator {
+        @Override
+        public void beforeRequest(Map<String, List<String>> headers) {
+            headers.put("X-Device-Id", Collections.singletonList(DEVICEID));
         }
     }
 
     public static void main(String[] args) {
         try {
             WebSocketContainer container = ContainerProvider.getWebSocketContainer();
-            container.connectToServer(TestClient.class, new URI("ws://172.16.42.2:8080/ws?deviceId=device-123"));
+
+            // Использование конфигурации
+            ClientEndpointConfig config = ClientEndpointConfig.Builder.create()
+                    .configurator(new CustomConfigurator())
+                    .build();
+
+            // Подключение к серверу
+            container.connectToServer(new Endpoint() {
+                @Override
+                public void onOpen(Session session, EndpointConfig config) {
+                    // Передаем управление в TestClient
+                    TestClient client = new TestClient();
+                    client.onOpen(session);
+
+                    // Регистрируем обработчик сообщений
+                    session.addMessageHandler(new MessageHandler.Whole<String>() {
+                        @Override
+                        public void onMessage(String message) {
+                            client.onMessage(message);
+                        }
+                    });
+                }
+            }, config, new URI("ws://" + IPWS + ":" + PORTWS + "/ws?deviceId=" + DEVICEID));
+
             latch.await();
         } catch (Exception e) {
             e.printStackTrace();
