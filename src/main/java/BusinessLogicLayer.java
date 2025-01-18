@@ -74,9 +74,39 @@ public class BusinessLogicLayer {
     /**
      * Модифицирует пути в HTML-контенте, добавляя префикс "/p/device-123/" к ссылкам.
      */
+//    private String modifyHtmlPaths(String htmlContent) {
+//        return htmlContent.replace("href=\"/", "href=\"/p/" + DEVICEID + "/")
+//                .replace("src=\"/", "src=\"/p/" + DEVICEID + "/");
+//    }
+
     private String modifyHtmlPaths(String htmlContent) {
-        return htmlContent.replace("href=\"/", "href=\"/p/" + DEVICEID + "/")
-                .replace("src=\"/", "src=\"/p/" + DEVICEID + "/");
+        // Регулярное выражение для поиска атрибутов href, src и background-image
+        String regex = "(href|src|background-image)\\s*=\\s*[\"']([^\"']+)[\"']";
+        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(regex);
+        java.util.regex.Matcher matcher = pattern.matcher(htmlContent);
+
+        StringBuffer modifiedContent = new StringBuffer();
+
+        while (matcher.find()) {
+            String attribute = matcher.group(1); // href, src или background-image
+            String path = matcher.group(2); // Значение атрибута
+
+            // Если путь начинается с "/" и не является абсолютным URL
+            if (path.startsWith("/") && !path.startsWith("http://") && !path.startsWith("https://") && !path.startsWith("//")) {
+                // Добавляем префикс
+                String newPath = "/p/" + DEVICEID + path;
+                // Заменяем старое значение атрибута на новое
+                matcher.appendReplacement(modifiedContent, attribute + "=\"" + newPath + "\"");
+            } else {
+                // Оставляем путь без изменений
+                matcher.appendReplacement(modifiedContent, matcher.group(0));
+            }
+        }
+
+        // Добавляем оставшуюся часть строки
+        matcher.appendTail(modifiedContent);
+
+        return modifiedContent.toString();
     }
 
     /**
