@@ -10,7 +10,8 @@ public class BusinessLogicLayer {
     private static final String DEVICEID = "device-123";
 
     public void onOpen(Session session) {
-        System.out.println("Connected to server.");
+        UtilsLayer.logClient("Connected to server.");
+     //   System.out.println("Connected to server.");
     }
 
     public void onMessage(String message, Session session) {

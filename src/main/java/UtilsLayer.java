@@ -13,7 +13,19 @@ public class UtilsLayer {
 
     public static void logClient(String logs) {
         System.err.print("websocket-client Logs: ");
-        System.out.println(logs);
+//        System.out.println(logs);
+        // Получаем стек вызовов
+        StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
+
+        // Получаем элемент стека, который соответствует методу printWithContext
+        StackTraceElement caller = stackTrace[2]; // 0 - это getStackTrace, 1 - printWithContext, 2 - вызывающий метод
+
+        // Получаем информацию о классе и методе
+        String className = caller.getClassName();
+        String methodName = caller.getMethodName();
+
+        // Выводим сообщение с контекстом
+        System.out.println("[" + className + "." + methodName + "] " + logs);
     }
 
     public static String fetchPageFromLocalServer(String urlString) {
