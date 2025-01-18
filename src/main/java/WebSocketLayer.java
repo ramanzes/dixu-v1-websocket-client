@@ -7,7 +7,7 @@ import java.util.concurrent.CountDownLatch;
 
 public class WebSocketLayer {
     private static final CountDownLatch latch = new CountDownLatch(1);
-    private static final String DEVICEID = "device-123";
+    protected static final String DEVICEID = "device-123";
     private static final String IPWS = "172.16.42.2";
     private static final String PORTWS = "8080";
 
