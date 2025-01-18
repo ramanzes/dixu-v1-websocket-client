@@ -81,20 +81,25 @@ public class BusinessLogicLayer {
 
     private String modifyHtmlPaths(String htmlContent) {
         // Регулярное выражение для поиска атрибутов href, src и background-image
+        UtilsLayer.logClient("зашли");
         String regex = "(href|src|background-image)\\s*=\\s*[\"']([^\"']+)[\"']";
         java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(regex);
         java.util.regex.Matcher matcher = pattern.matcher(htmlContent);
+
 
         StringBuffer modifiedContent = new StringBuffer();
 
         while (matcher.find()) {
             String attribute = matcher.group(1); // href, src или background-image
+            UtilsLayer.logClient(attribute);
             String path = matcher.group(2); // Значение атрибута
-
+            UtilsLayer.logClient(path);
             // Если путь начинается с "/" и не является абсолютным URL
             if (path.startsWith("/") && !path.startsWith("http://") && !path.startsWith("https://") && !path.startsWith("//")) {
                 // Добавляем префикс
                 String newPath = "/p/" + DEVICEID + path;
+
+                UtilsLayer.logClient(newPath);
                 // Заменяем старое значение атрибута на новое
                 matcher.appendReplacement(modifiedContent, attribute + "=\"" + newPath + "\"");
             } else {
