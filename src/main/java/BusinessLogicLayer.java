@@ -50,8 +50,7 @@ public class BusinessLogicLayer {
             // Это запрос к HTML-странице
             String pageContent = fetchPageFromLocalServer("http://localhost:80");
 
-            // Модифицируем пути в HTML-контенте, добавляя префикс
-            pageContent = modifyHtmlPaths(pageContent);
+
 
             try {
                 UtilsLayer.logClient("Отправляем страницу на сервер.");
@@ -118,14 +117,15 @@ public class BusinessLogicLayer {
      * Запрашивает HTML-страницу с локального сервера.
      */
     private String fetchPageFromLocalServer(String urlString) {
-        return UtilsLayer.fetchPageFromLocalServer(urlString);
+        // Модифицируем пути в HTML-контенте, добавляя префикс
+        return   modifyHtmlPaths(UtilsLayer.fetchPageFromLocalServer(urlString));
     }
 
     /**
      * Запрашивает ресурс (CSS, JS, изображения и т.д.) с локального сервера.
      */
     private byte[] fetchResourceFromLocalServer(String urlString) {
-        return UtilsLayer.fetchResourceFromLocalServer(urlString);
+        return UtilsLayer.fetchResourceFromLocalServer( fetchPageFromLocalServer(urlString));
     }
 
     /**

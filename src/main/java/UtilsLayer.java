@@ -47,27 +47,35 @@ public class UtilsLayer {
         }
         return content.toString();
     }
-
-    public static byte[] fetchResourceFromLocalServer(String urlString) {
+    public static byte[] fetchResourceFromLocalServer(String content) {
         try {
-            URL url = new URL(urlString);
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestMethod("GET");
-
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            try (InputStream inputStream = connection.getInputStream()) {
-                byte[] buffer = new byte[1024];
-                int bytesRead;
-                while ((bytesRead = inputStream.read(buffer)) != -1) {
-                    outputStream.write(buffer, 0, bytesRead);
-                }
-            }
-            return outputStream.toByteArray();
+            // Преобразуем строку в массив байтов
+            return content.getBytes(StandardCharsets.UTF_8);
         } catch (Exception e) {
             e.printStackTrace();
             return new byte[0];
         }
     }
+//    public static byte[] fetchResourceFromLocalServer(String urlString) {
+//        try {
+//            URL url = new URL(urlString);
+//            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+//            connection.setRequestMethod("GET");
+//
+//            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+//            try (InputStream inputStream = connection.getInputStream()) {
+//                byte[] buffer = new byte[1024];
+//                int bytesRead;
+//                while ((bytesRead = inputStream.read(buffer)) != -1) {
+//                    outputStream.write(buffer, 0, bytesRead);
+//                }
+//            }
+//            return outputStream.toByteArray();
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//            return new byte[0];
+//        }
+//    }
 
 //    public static String getContentType(String resourcePath) {
 //        if (resourcePath.endsWith(".css")) {
