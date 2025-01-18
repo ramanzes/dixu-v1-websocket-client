@@ -12,7 +12,7 @@ public class UtilsLayer {
     private static final int BUFFER_SIZE = 1024;
 
     public static void logClient(String logs) {
-        System.err.print("websocket-client Logs: ");
+        System.out.print("websocket-client Logs: ");
 //        System.out.println(logs);
         // Получаем стек вызовов
         StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
@@ -69,6 +69,20 @@ public class UtilsLayer {
         }
     }
 
+//    public static String getContentType(String resourcePath) {
+//        if (resourcePath.endsWith(".css")) {
+//            return "text/css";
+//        } else if (resourcePath.endsWith(".js")) {
+//            return "application/javascript";
+//        } else if (resourcePath.endsWith(".png")) {
+//            return "image/png";
+//        } else if (resourcePath.endsWith(".jpg") || resourcePath.endsWith(".jpeg")) {
+//            return "image/jpeg";
+//        } else {
+//            return "application/octet-stream";
+//        }
+//    }
+
     public static String getContentType(String resourcePath) {
         if (resourcePath.endsWith(".css")) {
             return "text/css";
@@ -78,10 +92,70 @@ public class UtilsLayer {
             return "image/png";
         } else if (resourcePath.endsWith(".jpg") || resourcePath.endsWith(".jpeg")) {
             return "image/jpeg";
+        } else if (resourcePath.endsWith(".gif")) {
+            return "image/gif";
+        } else if (resourcePath.endsWith(".svg")) {
+            return "image/svg+xml";
+        } else if (resourcePath.endsWith(".ico")) {
+            return "image/x-icon";
+        } else if (resourcePath.endsWith(".woff")) {
+            return "font/woff";
+        } else if (resourcePath.endsWith(".woff2")) {
+            return "font/woff2";
+        } else if (resourcePath.endsWith(".ttf")) {
+            return "font/ttf";
+        } else if (resourcePath.endsWith(".eot")) {
+            return "application/vnd.ms-fontobject";
+        } else if (resourcePath.endsWith(".otf")) {
+            return "font/otf";
+//        } else if (resourcePath.endsWith(".html") || resourcePath.endsWith(".htm")) {
+//            return "text/html";
+//        } else if (resourcePath.endsWith(".json")) {
+//            return "application/json";
+//        } else if (resourcePath.endsWith(".xml")) {
+//            return "application/xml";
+//        } else if (resourcePath.endsWith(".txt")) {
+//            return "text/plain";
+//        } else if (resourcePath.endsWith(".pdf")) {
+//            return "application/pdf";
+//        } else if (resourcePath.endsWith(".zip")) {
+//            return "application/zip";
+//        } else if (resourcePath.endsWith(".tar")) {
+//            return "application/x-tar";
+//        } else if (resourcePath.endsWith(".gz")) {
+//            return "application/gzip";
+//        } else if (resourcePath.endsWith(".mp3")) {
+//            return "audio/mpeg";
+//        } else if (resourcePath.endsWith(".wav")) {
+//            return "audio/wav";
+//        } else if (resourcePath.endsWith(".mp4")) {
+//            return "video/mp4";
+//        } else if (resourcePath.endsWith(".webm")) {
+//            return "video/webm";
+//        } else if (resourcePath.endsWith(".ogg")) {
+//            return "audio/ogg";
+//        } else if (resourcePath.endsWith(".webp")) {
+//            return "image/webp";
+//        } else if (resourcePath.endsWith(".csv")) {
+//            return "text/csv";
+//        } else if (resourcePath.endsWith(".doc")) {
+//            return "application/msword";
+//        } else if (resourcePath.endsWith(".docx")) {
+//            return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+//        } else if (resourcePath.endsWith(".xls")) {
+//            return "application/vnd.ms-excel";
+//        } else if (resourcePath.endsWith(".xlsx")) {
+//            return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+//        } else if (resourcePath.endsWith(".ppt")) {
+//            return "application/vnd.ms-powerpoint";
+//        } else if (resourcePath.endsWith(".pptx")) {
+//            return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
         } else {
-            return "application/octet-stream";
+            return "application/octet-stream"; // По умолчанию для неизвестных типов
         }
     }
+
+
 
     public static void sendBinaryMessage(Session session, byte[] data) {
         try {
