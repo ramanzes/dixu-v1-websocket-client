@@ -16,54 +16,51 @@ public class BusinessLogicLayer {
             UtilsLayer.logClient("onMessage: resourcePath = " + resourcePath);
 
             try {
-                Object resourceData = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
-
-                if (resourceData instanceof String) {
-                    // Текстовые данные (HTML, CSS, JS)
-                    String content = (String) resourceData;
-                    if (UtilsLayer.getContentType(resourcePath).startsWith("text/")) {
-                        content = modifyHtmlPaths(content); // Модифицируем пути
-                    }
-
-                    UtilsLayer.logClient(resourcePath);
-                    UtilsLayer.logClient(UtilsLayer.getContentType(resourcePath));
+                if (isHtmlPageRequest(resourcePath)) {
+                    // Это запрос к HTML-странице
+                    String pageContent = UtilsLayer.fetchPageFromLocalServer("http://localhost:80" + resourcePath);
+                    pageContent = modifyHtmlPaths(pageContent); // Модифицируем пути
 
                     String httpResponse = "HTTP/1.1 200 OK\r\n"
-                            + "Content-Type: " + UtilsLayer.getContentType(resourcePath) + "\r\n"
-                            + "Content-Length: " + content.length() + "\r\n"
+                            + "Content-Type: text/html\r\n"
+                            + "Content-Length: " + pageContent.length() + "\r\n"
                             + "\r\n"
-                            + content;
+                            + pageContent;
 
                     UtilsLayer.sendBinaryMessage(session, httpResponse.getBytes(StandardCharsets.UTF_8));
-                } else if (resourceData instanceof byte[]) {
-                    // Бинарные данные (изображения, шрифты и т.д.)
-                    byte[] data = (byte[]) resourceData;
-                    UtilsLayer.sendBinaryMessage(session, data); // Отправляем байты напрямую
+                } else {
+                    // Это запрос к ресурсу (CSS, JS, изображения и т.д.)
+                    Object resourceData = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
+
+                    if (resourceData instanceof String) {
+                        // Текстовые данные (CSS, JS)
+                        String content = (String) resourceData;
+                        String httpResponse = "HTTP/1.1 200 OK\r\n"
+                                + "Content-Type: " + UtilsLayer.getContentType(resourcePath) + "\r\n"
+                                + "Content-Length: " + content.length() + "\r\n"
+                                + "\r\n"
+                                + content;
+
+                        UtilsLayer.sendBinaryMessage(session, httpResponse.getBytes(StandardCharsets.UTF_8));
+                    } else if (resourceData instanceof byte[]) {
+                        // Бинарные данные (изображения, шрифты и т.д.)
+                        byte[] data = (byte[]) resourceData;
+                        UtilsLayer.sendBinaryMessage(session, data); // Отправляем байты напрямую
+                    }
                 }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        } else {
-            // Это запрос к HTML-странице
-            String pageContent = UtilsLayer.fetchPageFromLocalServer("http://localhost:80");
-            pageContent = modifyHtmlPaths(pageContent);
-
-            try {
-                UtilsLayer.logClient("Отправляем страницу на сервер.");
-
-                String httpResponse = "HTTP/1.1 200 OK\r\n"
-                        + "Content-Type: text/html\r\n"
-                        + "Content-Length: " + pageContent.length() + "\r\n"
-                        + "\r\n"
-                        + pageContent;
-
-                UtilsLayer.sendBinaryMessage(session, httpResponse.getBytes(StandardCharsets.UTF_8));
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
     }
 
+    /**
+     * Проверяет, является ли запрос запросом к HTML-странице.
+     */
+    private boolean isHtmlPageRequest(String resourcePath) {
+        // Если путь заканчивается на "/" или на ".html", это запрос к HTML-странице
+        return resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm");
+    }
     /**
      * Модифицирует пути в HTML-контенте, добавляя префикс "/p/device-123/" к ссылкам.
      */
