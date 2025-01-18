@@ -59,7 +59,12 @@ public class BusinessLogicLayer {
      */
     private boolean isHtmlPageRequest(String resourcePath) {
         // Если путь заканчивается на "/" или на ".html", это запрос к HTML-странице
-        return resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm");
+//        return resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm");
+        return resourcePath.isEmpty() ||
+                resourcePath.equals("/") ||
+                resourcePath.endsWith(".html") ||
+                resourcePath.endsWith(".htm") ||
+                !resourcePath.contains(".");
     }
     /**
      * Модифицирует пути в HTML-контенте, добавляя префикс "/p/device-123/" к ссылкам.
