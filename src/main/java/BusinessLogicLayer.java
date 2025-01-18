@@ -25,6 +25,9 @@ public class BusinessLogicLayer {
                         content = modifyHtmlPaths(content); // Модифицируем пути
                     }
 
+                    UtilsLayer.logClient(resourcePath);
+                    UtilsLayer.logClient(UtilsLayer.getContentType(resourcePath));
+
                     String httpResponse = "HTTP/1.1 200 OK\r\n"
                             + "Content-Type: " + UtilsLayer.getContentType(resourcePath) + "\r\n"
                             + "Content-Length: " + content.length() + "\r\n"
