@@ -1,4 +1,5 @@
 import javax.websocket.Session;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
 public class BusinessLogicLayer {
@@ -30,17 +31,15 @@ public class BusinessLogicLayer {
                 } else {
                     // Это запрос к ресурсу (CSS, JS, изображения и т.д.)
                     Object resourceData = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
-
+                    String contentType = UtilsLayer.getContentType(resourcePath);
                     if (resourceData instanceof String) {
                         // Текстовые данные (CSS, JS)
                         String content = (String) resourceData;
-                        String contentType = UtilsLayer.getContentType(resourcePath);
 
                         // Модифицируем пути только для CSS и JS
                         if (contentType.startsWith("text/css") || contentType.contains("javascript")) {
                             content = modifyHtmlPaths(content, contentType);
                         }
-
                         String httpResponse = "HTTP/1.1 200 OK\r\n"
                                 + "Content-Type: " + contentType + "\r\n"
                                 + "Content-Length: " + content.length() + "\r\n"
@@ -48,10 +47,17 @@ public class BusinessLogicLayer {
                                 + content;
 
                         UtilsLayer.sendBinaryMessage(session, httpResponse.getBytes(StandardCharsets.UTF_8));
-                    } else if (resourceData instanceof byte[]) {
-                        // Бинарные данные (изображения, шрифты и т.д.)
+                    }  else if (resourceData instanceof byte[]) {
+                         // Бинарные данные (изображения, шрифты и т.д.)
                         byte[] data = (byte[]) resourceData;
-                        UtilsLayer.sendBinaryMessage(session, data); // Отправляем байты напрямую
+                        String httpResponse = "Content-Type: " + contentType + "\r\n"
+                            + "Content-Length: " + data.length + "\r\n"
+                            + "\r\n";
+                        // Отправляем заголовок и данные
+                        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                        outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8));
+                        outputStream.write(data);
+                        UtilsLayer.sendBinaryMessage(session, outputStream.toByteArray());
                     }
                 }
         } catch (Exception e) {

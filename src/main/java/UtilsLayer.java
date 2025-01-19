@@ -75,63 +75,63 @@ public class UtilsLayer {
 
     public static String getContentType(String resourcePath) {
         if (resourcePath.endsWith(".tmpl")) {
-            UtilsLayer.logClient(resourcePath+"text");
+            UtilsLayer.logClient(resourcePath+" text");
             return "text/css";
         } else if (resourcePath.endsWith(".htm")) {
 
-            UtilsLayer.logClient(resourcePath+"text");
+            UtilsLayer.logClient(resourcePath+" text");
             return "text/css";
         } else if (resourcePath.endsWith(".html")) {
 
-            UtilsLayer.logClient(resourcePath+"text");
+            UtilsLayer.logClient(resourcePath+" text");
             return "text/css";
         } else if (resourcePath.endsWith(".css")) {
 
-            UtilsLayer.logClient(resourcePath+"text");
+            UtilsLayer.logClient(resourcePath+" text");
             return "text/css";
         } else if (resourcePath.endsWith(".js")) {
 
-            UtilsLayer.logClient(resourcePath+"text");
+            UtilsLayer.logClient(resourcePath+" text");
             return "application/javascript";
         } else if (resourcePath.endsWith(".png")) {
 
-            UtilsLayer.logClient(resourcePath+"png");
+            UtilsLayer.logClient(resourcePath+" png");
             return "image/png";
         } else if (resourcePath.endsWith(".jpg") || resourcePath.endsWith(".jpeg")) {
 
-            UtilsLayer.logClient(resourcePath+"jpeg");
+            UtilsLayer.logClient(resourcePath+" jpeg");
             return "image/jpeg";
         } else if (resourcePath.endsWith(".gif")) {
 
-            UtilsLayer.logClient(resourcePath+"gif");
+            UtilsLayer.logClient(resourcePath+" gif");
             return "image/gif";
         } else if (resourcePath.endsWith(".svg")) {
 
-            UtilsLayer.logClient(resourcePath+"svg");
+            UtilsLayer.logClient(resourcePath+" svg");
             return "image/svg+xml";
         } else if (resourcePath.endsWith(".ico")) {
 
-            UtilsLayer.logClient(resourcePath+"ico");
+            UtilsLayer.logClient(resourcePath+" ico");
             return "image/x-icon";
         } else if (resourcePath.endsWith(".woff")) {
 
-            UtilsLayer.logClient(resourcePath+"woff");
+            UtilsLayer.logClient(resourcePath+" woff");
             return "font/woff";
         } else if (resourcePath.endsWith(".woff2")) {
 
-            UtilsLayer.logClient(resourcePath+"woff2");
+            UtilsLayer.logClient(resourcePath+" woff2");
             return "font/woff2";
         } else if (resourcePath.endsWith(".ttf")) {
 
-            UtilsLayer.logClient(resourcePath+"tft");
+            UtilsLayer.logClient(resourcePath+" tft");
             return "font/ttf";
         } else if (resourcePath.endsWith(".eot")) {
 
-            UtilsLayer.logClient(resourcePath+"fontonject");
+            UtilsLayer.logClient(resourcePath+" fontonject");
             return "application/vnd.ms-fontobject";
         } else if (resourcePath.endsWith(".otf")) {
 
-            UtilsLayer.logClient(resourcePath+"otf");
+            UtilsLayer.logClient(resourcePath+" otf");
             return "font/otf";
 //        } else if (resourcePath.endsWith(".html") || resourcePath.endsWith(".htm")) {
 //            return "text/html";
