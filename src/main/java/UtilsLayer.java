@@ -180,7 +180,14 @@ public class UtilsLayer {
         }
     }
 
-
+    public static void sendTextMessage(Session session, String message) {
+        try {
+            session.getBasicRemote().sendText(message);
+            logClient("Текстовое сообщение отправлено: " + message.length() + " символов");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
 
     public static void sendBinaryMessage(Session session, byte[] data) {
         try {

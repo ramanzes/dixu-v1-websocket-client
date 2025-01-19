@@ -27,11 +27,13 @@ public class BusinessLogicLayer {
                             + "\r\n"
                             + pageContent;
 
-                    UtilsLayer.sendBinaryMessage(session, httpResponse.getBytes(StandardCharsets.UTF_8));
+                    // Отправляем текстовое сообщение
+                    UtilsLayer.sendTextMessage(session, httpResponse);
                 } else {
                     // Это запрос к ресурсу (CSS, JS, изображения и т.д.)
                     Object resourceData = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
                     String contentType = UtilsLayer.getContentType(resourcePath);
+
                     if (resourceData instanceof String) {
                         // Текстовые данные (CSS, JS)
                         String content = (String) resourceData;
@@ -40,31 +42,35 @@ public class BusinessLogicLayer {
                         if (contentType.startsWith("text/css") || contentType.contains("javascript")) {
                             content = modifyHtmlPaths(content, contentType);
                         }
+
                         String httpResponse = "HTTP/1.1 200 OK\r\n"
                                 + "Content-Type: " + contentType + "\r\n"
                                 + "Content-Length: " + content.length() + "\r\n"
                                 + "\r\n"
                                 + content;
 
-                        UtilsLayer.sendBinaryMessage(session, httpResponse.getBytes(StandardCharsets.UTF_8));
-                    }  else if (resourceData instanceof byte[]) {
-                         // Бинарные данные (изображения, шрифты и т.д.)
+                        // Отправляем текстовое сообщение
+                        UtilsLayer.sendTextMessage(session, httpResponse);
+                    } else if (resourceData instanceof byte[]) {
+                        // Бинарные данные (изображения, шрифты и т.д.)
                         byte[] data = (byte[]) resourceData;
-                        String httpResponse = "Content-Type: " + contentType + "\r\n"
-                            + "Content-Length: " + data.length + "\r\n"
-                            + "\r\n";
-                        // Отправляем заголовок и данные
-                        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                        outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8));
-                        outputStream.write(data);
-                        UtilsLayer.sendBinaryMessage(session, outputStream.toByteArray());
+                        String httpResponse = "HTTP/1.1 200 OK\r\n"
+                                + "Content-Type: " + contentType + "\r\n"
+                                + "Content-Length: " + data.length + "\r\n"
+                                + "\r\n";
+
+                        // Отправляем заголовок как текстовое сообщение
+                        UtilsLayer.sendTextMessage(session, httpResponse);
+
+                        // Отправляем бинарные данные
+                        UtilsLayer.sendBinaryMessage(session, data);
                     }
                 }
-        } catch (Exception e) {
-            e.printStackTrace();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
         }
     }
-}
 
     /**
      * Проверяет, является ли запрос запросом к HTML-странице.
@@ -150,32 +156,5 @@ public class BusinessLogicLayer {
         return modifiedContent.toString();
     }
 
-    //    private String modifyHtmlPaths(String htmlContent) {
-//        String regex = "(href|src|background-image)\\s*=\\s*[\"']([^\"']+)[\"']";
-//        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(regex);
-//        java.util.regex.Matcher matcher = pattern.matcher(htmlContent);
-//
-//        StringBuffer modifiedContent = new StringBuffer();
-//
-//        while (matcher.find()) {
-//            String attribute = matcher.group(1); // href, src или background-image
-//            String path = matcher.group(2); // Значение атрибута
-//
-//            // Если путь начинается с "/" и не является абсолютным URL
-//            if (path.startsWith("/") && !path.startsWith("http://") && !path.startsWith("https://") && !path.startsWith("//")) {
-//                // Добавляем префикс
-//                String newPath = "/p/" + DEVICEID + path;
-//                // Заменяем старое значение атрибута на новое
-//                matcher.appendReplacement(modifiedContent, attribute + "=\"" + newPath + "\"");
-//            } else {
-//                // Оставляем путь без изменений
-//                matcher.appendReplacement(modifiedContent, matcher.group(0));
-//            }
-//        }
-//
-//        // Добавляем оставшуюся часть строки
-//        matcher.appendTail(modifiedContent);
-//
-//        return modifiedContent.toString();
-//    }
+
 }
