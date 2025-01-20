@@ -65,6 +65,7 @@ public class BusinessLogicLayer {
                         outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
                         outputStream.write(data); // Данные
 
+                        UtilsLayer.logClient("Отправка бинарных данных: " + outputStream.toByteArray().length + " байт");
                         // Отправляем как одно бинарное сообщение
                         UtilsLayer.sendBinaryMessage(session, outputStream.toByteArray());
                     }
