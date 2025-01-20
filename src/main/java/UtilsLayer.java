@@ -4,12 +4,20 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 public class UtilsLayer {
     public static final int BUFFER_SIZE = 8192;
-
+    public static String getTimeNow(){
+        // Получаем текущее время в человеческом формате
+        LocalDateTime now = LocalDateTime.now();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        String formattedTime = now.format(formatter);
+        return formattedTime;
+    };
     public static void logClient(String logs) {
-        System.out.print("websocket-client Logs: dev=["+WebSocketLayer.DEVICEID+"]:");
+        System.out.print("websocket-client Logs("+getTimeNow()+"): dev=["+WebSocketLayer.DEVICEID+"]:");
         StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
         StackTraceElement caller = stackTrace[2]; // 0 - это getStackTrace, 1 - logClient, 2 - вызывающий метод
         String className = caller.getClassName();
