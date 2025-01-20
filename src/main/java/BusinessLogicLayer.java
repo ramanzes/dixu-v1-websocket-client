@@ -59,13 +59,14 @@ public class BusinessLogicLayer {
                                 + "Content-Type: " + contentType + "\r\n"
                                 + "Content-Length: " + data.length + "\r\n"
                                 + "\r\n";
-                        UtilsLayer.logClient("бинарные данные заголовок "+ httpResponse);
-                        // Отправляем заголовок как текстовое сообщение
-                        UtilsLayer.sendTextMessage(session, httpResponse);
 
-                        UtilsLayer.logClient("тело бинарных данных, длина: "+ data.length);
-                        // Отправляем бинарные данные
-                        UtilsLayer.sendBinaryMessage(session, data);
+                        // Объединяем заголовки и данные в один бинарный поток
+                        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                        outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
+                        outputStream.write(data); // Данные
+
+                        // Отправляем как одно бинарное сообщение
+                        UtilsLayer.sendBinaryMessage(session, outputStream.toByteArray());
                     }
                 }
             } catch (Exception e) {
