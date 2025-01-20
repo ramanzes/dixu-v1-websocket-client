@@ -6,10 +6,10 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
 public class UtilsLayer {
-    private static final int BUFFER_SIZE = 8192;
+    public static final int BUFFER_SIZE = 8192;
 
     public static void logClient(String logs) {
-        System.out.print("websocket-client Logs: ");
+        System.out.print("websocket-client Logs: dev=["+WebSocketLayer.DEVICEID+"]:");
         StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
         StackTraceElement caller = stackTrace[2]; // 0 - это getStackTrace, 1 - logClient, 2 - вызывающий метод
         String className = caller.getClassName();
@@ -45,8 +45,11 @@ public class UtilsLayer {
 
             String contentType = connection.getContentType(); // Получаем тип контента
 
+            UtilsLayer.logClient("contentType = "+contentType);
+
             if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
                 // Текстовые данные (HTML, CSS, JS)
+
                 StringBuilder content = new StringBuilder();
                 try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
                     String inputLine;
@@ -54,17 +57,20 @@ public class UtilsLayer {
                         content.append(inputLine).append("\n");
                     }
                 }
+                UtilsLayer.logClient("текстовые данные");
                 return content.toString();
             } else {
                 // Бинарные данные (изображения, шрифты и т.д.)
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                 try (InputStream inputStream = connection.getInputStream()) {
-                    byte[] buffer = new byte[1024];
+                    byte[] buffer = new byte[BUFFER_SIZE];
                     int bytesRead;
                     while ((bytesRead = inputStream.read(buffer)) != -1) {
                         outputStream.write(buffer, 0, bytesRead);
                     }
                 }
+
+                UtilsLayer.logClient("бинарные данные");
                 return outputStream.toByteArray();
             }
         } catch (Exception e) {

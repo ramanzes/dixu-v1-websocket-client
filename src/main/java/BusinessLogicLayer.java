@@ -32,6 +32,7 @@ public class BusinessLogicLayer {
                 } else {
                     // Это запрос к ресурсу (CSS, JS, изображения и т.д.)
                     Object resourceData = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
+                    //здесь можно переделать т.к. в fetchResourceFromLocalServer  уже получили тип контента, можно возвращать и его тоже
                     String contentType = UtilsLayer.getContentType(resourcePath);
 
                     if (resourceData instanceof String) {
@@ -48,7 +49,7 @@ public class BusinessLogicLayer {
                                 + "Content-Length: " + content.length() + "\r\n"
                                 + "\r\n"
                                 + content;
-
+                        UtilsLayer.logClient("отправляем текстовое сообщение");
                         // Отправляем текстовое сообщение
                         UtilsLayer.sendTextMessage(session, httpResponse);
                     } else if (resourceData instanceof byte[]) {
@@ -58,10 +59,11 @@ public class BusinessLogicLayer {
                                 + "Content-Type: " + contentType + "\r\n"
                                 + "Content-Length: " + data.length + "\r\n"
                                 + "\r\n";
-
+                        UtilsLayer.logClient("бинарные данные заголовок "+ httpResponse);
                         // Отправляем заголовок как текстовое сообщение
                         UtilsLayer.sendTextMessage(session, httpResponse);
 
+                        UtilsLayer.logClient("тело бинарных данных, длина: "+ data.length);
                         // Отправляем бинарные данные
                         UtilsLayer.sendBinaryMessage(session, data);
                     }
