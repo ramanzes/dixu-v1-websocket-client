@@ -91,6 +91,10 @@ public class UtilsLayer {
     }
 
     public static String getContentType(String resourcePath) {
+        if (resourcePath.equals("")) {
+            UtilsLayer.logClient(resourcePath+" text");
+            return "text/css";
+        } else
         if (resourcePath.endsWith(".tmpl")) {
             UtilsLayer.logClient(resourcePath+" text");
             return "text/css";
