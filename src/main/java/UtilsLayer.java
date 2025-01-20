@@ -108,11 +108,11 @@ public class UtilsLayer {
             return "text/css";
         } else if (resourcePath.endsWith(".js")) {
 
-            UtilsLayer.logClient(resourcePath+" text");
+            UtilsLayer.logClient(resourcePath+" png");
             return "application/javascript";
         } else if (resourcePath.endsWith(".png")) {
 
-            UtilsLayer.logClient(resourcePath+" png");
+            UtilsLayer.logClient(resourcePath+" jpg");
             return "image/png";
         } else if (resourcePath.endsWith(".jpg") || resourcePath.endsWith(".jpeg")) {
 
@@ -126,8 +126,12 @@ public class UtilsLayer {
 
             UtilsLayer.logClient(resourcePath+" svg");
             return "image/svg+xml";
-        } else if (resourcePath.endsWith(".ico")) {
-
+        }
+         else if (resourcePath.endsWith(".webp")) {
+        UtilsLayer.logClient(resourcePath+" image/webp");
+        return "image/webp";
+    }
+        else if (resourcePath.endsWith(".ico")) {
             UtilsLayer.logClient(resourcePath+" ico");
             return "image/x-icon";
         } else if (resourcePath.endsWith(".woff")) {

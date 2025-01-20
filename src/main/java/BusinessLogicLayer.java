@@ -13,48 +13,54 @@ public class BusinessLogicLayer {
 
         if (message.startsWith("GET")) {
             String resourcePath = message.split(" ")[1];
-            UtilsLayer.logClient("onMessage: resourcePath = " + resourcePath);
+            UtilsLayer.logClient("resourcePath = " + resourcePath);
+            String contentType = UtilsLayer.getContentType(resourcePath);
+            UtilsLayer.logClient("contentType = " + contentType);
 
+            Object pageContent = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
+            //Object pageContent = UtilsLayer.fetchPageFromLocalServer("http://localhost:80" + resourcePath);
             try {
                 if (isHtmlPageRequest(resourcePath)) {
                     // Это запрос к HTML-странице
-                    String pageContent = UtilsLayer.fetchPageFromLocalServer("http://localhost:80" + resourcePath);
-                    pageContent = modifyHtmlPaths(pageContent, "text/html"); // Модифицируем пути
+                    String pageContentRaw = (String) pageContent;
+                         //   = UtilsLayer.fetchPageFromLocalServer("http://localhost:80" + resourcePath);
+                   // pageContent = modifyHtmlPaths(pageContent,   "text/html"); // Модифицируем пути
+                    pageContentRaw = modifyHtmlPaths(pageContentRaw,  contentType); // Модифицируем пути
 
                     String httpResponse = "HTTP/1.1 200 OK\r\n"
-                            + "Content-Type: text/html\r\n"
-                            + "Content-Length: " + pageContent.length() + "\r\n"
+                            //+ "Content-Type: text/html\r\n"
+                            + "Content-Type: " + contentType + "\r\n"
+                            + "Content-Length: " + pageContentRaw.length() + "\r\n"
                             + "\r\n"
-                            + pageContent;
+                            + pageContentRaw;
 
                     // Отправляем текстовое сообщение
                     UtilsLayer.sendTextMessage(session, httpResponse);
                 } else {
                     // Это запрос к ресурсу (CSS, JS, изображения и т.д.)
-                    Object resourceData = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
+           //         Object resourceData = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
                     //здесь можно переделать т.к. в fetchResourceFromLocalServer  уже получили тип контента, можно возвращать и его тоже
-                    String contentType = UtilsLayer.getContentType(resourcePath);
-
-                    if (resourceData instanceof String) {
-                        // Текстовые данные (CSS, JS)
-                        String content = (String) resourceData;
-
-                        // Модифицируем пути только для CSS и JS
-                        if (contentType.startsWith("text/css") || contentType.contains("javascript")) {
-                            content = modifyHtmlPaths(content, contentType);
-                        }
-
-                        String httpResponse = "HTTP/1.1 200 OK\r\n"
-                                + "Content-Type: " + contentType + "\r\n"
-                                + "Content-Length: " + content.length() + "\r\n"
-                                + "\r\n"
-                                + content;
-                        UtilsLayer.logClient("отправляем текстовое сообщение");
-                        // Отправляем текстовое сообщение
-                        UtilsLayer.sendTextMessage(session, httpResponse);
-                    } else if (resourceData instanceof byte[]) {
+//                    if (resourceData instanceof String) {
+//                        // Текстовые данные (CSS, JS)
+//                        String content = (String) resourceData;
+//
+//                        // Модифицируем пути только для CSS и JS
+//                        if (contentType.startsWith("text/css") || contentType.contains("javascript")) {
+//                            content = modifyHtmlPaths(content, contentType);
+//                        }
+//
+//                        String httpResponse = "HTTP/1.1 200 OK\r\n"
+//                                + "Content-Type: " + contentType + "\r\n"
+//                                + "Content-Length: " + content.length() + "\r\n"
+//                                + "\r\n"
+//                                + content;
+//                        UtilsLayer.logClient("отправляем текстовое сообщение");
+//                        // Отправляем текстовое сообщение
+//                        UtilsLayer.sendTextMessage(session, httpResponse);
+//                    } else
+                    if (pageContent instanceof byte[]) {
                         // Бинарные данные (изображения, шрифты и т.д.)
-                        byte[] data = (byte[]) resourceData;
+                        byte[] data = (byte[]) pageContent;
                         String httpResponse = "HTTP/1.1 200 OK\r\n"
                                 + "Content-Type: " + contentType + "\r\n"
                                 + "Content-Length: " + data.length + "\r\n"
@@ -86,6 +92,8 @@ public class BusinessLogicLayer {
                 resourcePath.equals("/") ||
                 resourcePath.endsWith(".html") ||
                 resourcePath.endsWith(".htm") ||
+                resourcePath.endsWith(".js") ||
+                resourcePath.endsWith(".css") ||
                 !resourcePath.contains(".");
     }
     /**
