@@ -14,7 +14,10 @@ public class UtilsLayer {
         LocalDateTime now = LocalDateTime.now();
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         String formattedTime = now.format(formatter);
-        return formattedTime;
+        // Вычисляем время выполнения
+        long duration = System.nanoTime(); // Время в наносекундах
+        double durationInMillis = duration / 1_000_000.0; // Преобразуем в миллисекунды
+        return formattedTime+"("+durationInMillis+"ms)";
     };
     public static void logClient(String logs) {
         System.out.print("websocket-client Logs("+getTimeNow()+"): dev=["+WebSocketLayer.DEVICEID+"]:");
