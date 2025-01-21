@@ -113,15 +113,20 @@ public class BusinessLogicLayer {
         String regex;
         if (isHtml) {
             // Для HTML ищем атрибуты href, src и background-image
+            UtilsLayer.logClient("isHtml");
             regex = "(href|src|background-image)\\s*=\\s*[\"']([^\"']+)[\"']";
         } else if (isCss) {
             // Для CSS ищем url()
+            UtilsLayer.logClient("isCss");
             regex = "url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)";
         } else if (isJs) {
+            UtilsLayer.logClient("isJs");
             // Для JS ищем строки, начинающиеся с '/'
             regex = "['\"](/[^'\"]+)['\"]";
         } else {
             // Если тип контента не поддерживается, возвращаем контент без изменений
+
+            UtilsLayer.logClient("неизвестный тип контента");
             return content;
         }
 
