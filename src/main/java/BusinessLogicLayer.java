@@ -8,79 +8,143 @@ public class BusinessLogicLayer {
     public void onOpen(Session session) {
         UtilsLayer.logClient("Connected to server.");
     }
+//    public void onMessage(String message, Session session) {
+//        UtilsLayer.logClient("Received message: " + message);
+//
+//        if (message.startsWith("GET")) {
+//            String resourcePath = message.split(" ")[1];
+//            UtilsLayer.logClient("resourcePath = " + resourcePath);
+//            String contentType = UtilsLayer.getContentType(resourcePath);
+//            UtilsLayer.logClient("contentType = " + contentType);
+//
+//            Object pageContent = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath, contentType);
+//            //Object pageContent = UtilsLayer.fetchPageFromLocalServer("http://localhost:80" + resourcePath);
+//            try {
+//                if (isHtmlPageRequest(resourcePath)) {
+//                    // Это запрос к HTML-странице
+//                    String pageContentRaw = (String) pageContent;
+//                         //   = UtilsLayer.fetchPageFromLocalServer("http://localhost:80" + resourcePath);
+//                   // pageContent = modifyHtmlPaths(pageContent,   "text/html"); // Модифицируем пути
+//                    pageContentRaw = modifyHtmlPaths(pageContentRaw,  contentType); // Модифицируем пути
+//
+//                    String httpResponse = "HTTP/1.1 200 OK\r\n"
+//                            //+ "Content-Type: text/html\r\n"
+//                            + "Content-Type: " + contentType + "\r\n"
+//                            + "Content-Length: " + pageContentRaw.length() + "\r\n"
+//                            + "\r\n"
+//                            + pageContentRaw;
+//
+//                    // Отправляем текстовое сообщение
+//                    UtilsLayer.sendTextMessage(session, httpResponse);
+//                } else {
+//                    // Это запрос к ресурсу (CSS, JS, изображения и т.д.)
+//           //         Object resourceData = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
+//                    //здесь можно переделать т.к. в fetchResourceFromLocalServer  уже получили тип контента, можно возвращать и его тоже
+////                    if (resourceData instanceof String) {
+////                        // Текстовые данные (CSS, JS)
+////                        String content = (String) resourceData;
+////
+////                        // Модифицируем пути только для CSS и JS
+////                        if (contentType.startsWith("text/css") || contentType.contains("javascript")) {
+////                            content = modifyHtmlPaths(content, contentType);
+////                        }
+////
+////                        String httpResponse = "HTTP/1.1 200 OK\r\n"
+////                                + "Content-Type: " + contentType + "\r\n"
+////                                + "Content-Length: " + content.length() + "\r\n"
+////                                + "\r\n"
+////                                + content;
+////                        UtilsLayer.logClient("отправляем текстовое сообщение");
+////                        // Отправляем текстовое сообщение
+////                        UtilsLayer.sendTextMessage(session, httpResponse);
+////                    } else
+//                    if (pageContent instanceof byte[]) {
+//                        // Бинарные данные (изображения, шрифты и т.д.)
+//                        byte[] data = (byte[]) pageContent;
+//                        String httpResponse = "HTTP/1.1 200 OK\r\n"
+//                                + "Content-Type: " + contentType + "\r\n"
+//                                + "Content-Length: " + data.length + "\r\n"
+//                                + "\r\n";
+//
+//                        // Объединяем заголовки и данные в один бинарный поток
+//                        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+//                        outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
+//                        outputStream.write(data); // Данные
+//
+//                        UtilsLayer.logClient("Отправка бинарных данных: " + outputStream.toByteArray().length + " байт");
+//                        // Отправляем как одно бинарное сообщение
+//                        UtilsLayer.sendBinaryMessage(session, outputStream.toByteArray());
+//                    }
+//                }
+//            } catch (Exception e) {
+//                e.printStackTrace();
+//            }
+//        }
+//    }
+
     public void onMessage(String message, Session session) {
         UtilsLayer.logClient("Received message: " + message);
 
         if (message.startsWith("GET")) {
+            // Извлекаем requestId из заголовков
+            String requestId = extractRequestId(message);
+            UtilsLayer.logClient("requestId = " + requestId);
+
             String resourcePath = message.split(" ")[1];
             UtilsLayer.logClient("resourcePath = " + resourcePath);
             String contentType = UtilsLayer.getContentType(resourcePath);
             UtilsLayer.logClient("contentType = " + contentType);
 
             Object pageContent = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath, contentType);
-            //Object pageContent = UtilsLayer.fetchPageFromLocalServer("http://localhost:80" + resourcePath);
             try {
                 if (isHtmlPageRequest(resourcePath)) {
                     // Это запрос к HTML-странице
                     String pageContentRaw = (String) pageContent;
-                         //   = UtilsLayer.fetchPageFromLocalServer("http://localhost:80" + resourcePath);
-                   // pageContent = modifyHtmlPaths(pageContent,   "text/html"); // Модифицируем пути
-                    pageContentRaw = modifyHtmlPaths(pageContentRaw,  contentType); // Модифицируем пути
+                    pageContentRaw = modifyHtmlPaths(pageContentRaw, contentType); // Модифицируем пути
 
                     String httpResponse = "HTTP/1.1 200 OK\r\n"
-                            //+ "Content-Type: text/html\r\n"
                             + "Content-Type: " + contentType + "\r\n"
                             + "Content-Length: " + pageContentRaw.length() + "\r\n"
+                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ
                             + "\r\n"
                             + pageContentRaw;
 
                     // Отправляем текстовое сообщение
                     UtilsLayer.sendTextMessage(session, httpResponse);
-                } else {
-                    // Это запрос к ресурсу (CSS, JS, изображения и т.д.)
-           //         Object resourceData = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
-                    //здесь можно переделать т.к. в fetchResourceFromLocalServer  уже получили тип контента, можно возвращать и его тоже
-//                    if (resourceData instanceof String) {
-//                        // Текстовые данные (CSS, JS)
-//                        String content = (String) resourceData;
-//
-//                        // Модифицируем пути только для CSS и JS
-//                        if (contentType.startsWith("text/css") || contentType.contains("javascript")) {
-//                            content = modifyHtmlPaths(content, contentType);
-//                        }
-//
-//                        String httpResponse = "HTTP/1.1 200 OK\r\n"
-//                                + "Content-Type: " + contentType + "\r\n"
-//                                + "Content-Length: " + content.length() + "\r\n"
-//                                + "\r\n"
-//                                + content;
-//                        UtilsLayer.logClient("отправляем текстовое сообщение");
-//                        // Отправляем текстовое сообщение
-//                        UtilsLayer.sendTextMessage(session, httpResponse);
-//                    } else
-                    if (pageContent instanceof byte[]) {
-                        // Бинарные данные (изображения, шрифты и т.д.)
-                        byte[] data = (byte[]) pageContent;
-                        String httpResponse = "HTTP/1.1 200 OK\r\n"
-                                + "Content-Type: " + contentType + "\r\n"
-                                + "Content-Length: " + data.length + "\r\n"
-                                + "\r\n";
+                } else if (pageContent instanceof byte[]) {
+                    // Бинарные данные (изображения, шрифты и т.д.)
+                    byte[] data = (byte[]) pageContent;
+                    String httpResponse = "HTTP/1.1 200 OK\r\n"
+                            + "Content-Type: " + contentType + "\r\n"
+                            + "Content-Length: " + data.length + "\r\n"
+                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ
+                            + "\r\n";
 
-                        // Объединяем заголовки и данные в один бинарный поток
-                        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                        outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
-                        outputStream.write(data); // Данные
+                    // Объединяем заголовки и данные в один бинарный поток
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
+                    outputStream.write(data); // Данные
 
-                        UtilsLayer.logClient("Отправка бинарных данных: " + outputStream.toByteArray().length + " байт");
-                        // Отправляем как одно бинарное сообщение
-                        UtilsLayer.sendBinaryMessage(session, outputStream.toByteArray());
-                    }
+                    UtilsLayer.logClient("Отправка бинарных данных: " + outputStream.toByteArray().length + " байт");
+                    // Отправляем как одно бинарное сообщение
+                    UtilsLayer.sendBinaryMessage(session, outputStream.toByteArray());
                 }
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
     }
+
+    // Метод для извлечения requestId из заголовков
+    private String extractRequestId(String message) {
+        for (String line : message.split("\n")) {
+            if (line.startsWith("X-Request-Id:")) {
+                return line.substring("X-Request-Id:".length()).trim();
+            }
+        }
+        return null;
+    }
+
 
     /**
      * Проверяет, является ли запрос запросом к HTML-странице.

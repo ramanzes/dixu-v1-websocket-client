@@ -28,25 +28,25 @@ public class UtilsLayer {
         System.out.println("[" + className + "." + methodName + "] " + logs);
     }
 
-    public static String fetchPageFromLocalServer(String urlString) {
-        StringBuilder content = new StringBuilder();
-        try {
-            URL url = new URL(urlString);
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestMethod("GET");
-
-            BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
-            String inputLine;
-            while ((inputLine = in.readLine()) != null) {
-                content.append(inputLine).append("\n");
-            }
-            in.close();
-            connection.disconnect();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return content.toString();
-    }
+//    public static String fetchPageFromLocalServer(String urlString) {
+//        StringBuilder content = new StringBuilder();
+//        try {
+//            URL url = new URL(urlString);
+//            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+//            connection.setRequestMethod("GET");
+//
+//            BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+//            String inputLine;
+//            while ((inputLine = in.readLine()) != null) {
+//                content.append(inputLine).append("\n");
+//            }
+//            in.close();
+//            connection.disconnect();
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//        }
+//        return content.toString();
+//    }
 
     public static Object fetchResourceFromLocalServer(String urlString, String contentType) {
         try {
