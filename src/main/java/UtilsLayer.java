@@ -48,13 +48,13 @@ public class UtilsLayer {
         return content.toString();
     }
 
-    public static Object fetchResourceFromLocalServer(String urlString) {
+    public static Object fetchResourceFromLocalServer(String urlString, String contentType) {
         try {
             URL url = new URL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");
 
-            String contentType = connection.getContentType(); // Получаем тип контента
+//            String contentType = connection.getContentType(); // Получаем тип контента
 
             UtilsLayer.logClient("contentType = "+contentType);
 
@@ -94,7 +94,10 @@ public class UtilsLayer {
         if (resourcePath.equals("")) {
             UtilsLayer.logClient(resourcePath+" text");
             return "text/html";
-        } else
+    } else if (!resourcePath.contains(".")) { // Проверка на отсутствие расширения
+        UtilsLayer.logClient(resourcePath + " directory");
+        return "text/html"; // Возвращаем text/html для путей без расширения
+    } else
         if (resourcePath.endsWith(".tmpl")) {
             UtilsLayer.logClient(resourcePath+" text");
             return "text/css";

@@ -17,7 +17,7 @@ public class BusinessLogicLayer {
             String contentType = UtilsLayer.getContentType(resourcePath);
             UtilsLayer.logClient("contentType = " + contentType);
 
-            Object pageContent = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath);
+            Object pageContent = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath, contentType);
             //Object pageContent = UtilsLayer.fetchPageFromLocalServer("http://localhost:80" + resourcePath);
             try {
                 if (isHtmlPageRequest(resourcePath)) {
