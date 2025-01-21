@@ -93,7 +93,7 @@ public class UtilsLayer {
     public static String getContentType(String resourcePath) {
         if (resourcePath.equals("")) {
             UtilsLayer.logClient(resourcePath+" text");
-            return "text/css";
+            return "text/html";
         } else
         if (resourcePath.endsWith(".tmpl")) {
             UtilsLayer.logClient(resourcePath+" text");
@@ -101,22 +101,22 @@ public class UtilsLayer {
         } else if (resourcePath.endsWith(".htm")) {
 
             UtilsLayer.logClient(resourcePath+" text");
-            return "text/css";
+            return "text/html";
         } else if (resourcePath.endsWith(".html")) {
 
             UtilsLayer.logClient(resourcePath+" text");
-            return "text/css";
+            return "text/html";
         } else if (resourcePath.endsWith(".css")) {
 
             UtilsLayer.logClient(resourcePath+" text");
             return "text/css";
         } else if (resourcePath.endsWith(".js")) {
 
-            UtilsLayer.logClient(resourcePath+" png");
+            UtilsLayer.logClient(resourcePath+" js");
             return "application/javascript";
         } else if (resourcePath.endsWith(".png")) {
 
-            UtilsLayer.logClient(resourcePath+" jpg");
+            UtilsLayer.logClient(resourcePath+" png");
             return "image/png";
         } else if (resourcePath.endsWith(".jpg") || resourcePath.endsWith(".jpeg")) {
 
