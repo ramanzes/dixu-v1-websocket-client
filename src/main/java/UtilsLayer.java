@@ -6,6 +6,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 
 public class UtilsLayer {
     public static final int BUFFER_SIZE = 8192;
@@ -208,33 +209,50 @@ public class UtilsLayer {
         }
     }
 
-    public static void sendTextMessage(Session session, String message) {
+    public static void sendTextMessage(Session session,  String requestId, String message) {
         try {
-            session.getBasicRemote().sendText(message);
-            logClient("Текстовое сообщение отправлено: " + message.length() + " символов");
+            // Формируем JSON-сообщение с requestId и данными
+            String jsonMessage = String.format(
+                    "{\"requestId\": \"%s\", \"data\": \"%s\"}",
+                    requestId, message.replace("\"", "\\\"")
+            );
+            session.getBasicRemote().sendText(jsonMessage);
+            logClient("Текстовое сообщение для запроса ["+requestId+"] отправлено: " + jsonMessage.length() + " символов");
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
-    public static void sendBinaryMessage(Session session, byte[] data) {
+//Добавьте requestId в начало данных. первые байты содержат requestId (UUID), а остальные — данные
+    public static void sendBinaryMessage(Session session, String requestId, byte[] data) {
         try {
+
+            // Преобразуем requestId в байты (например, UUID)
+            byte[] requestIdBytes = requestId.getBytes(StandardCharsets.UTF_8);
+            // Создаем новый массив для объединения requestId и данных
+            byte[] combinedData = new byte[requestIdBytes.length + data.length];
+            System.arraycopy(requestIdBytes, 0, combinedData, 0, requestIdBytes.length);
+            System.arraycopy(data, 0, combinedData, requestIdBytes.length, data.length);
+
             int length = data.length;
             int offset = 0;
 
             while (offset < length) {
                 int chunkSize = Math.min(BUFFER_SIZE, length - offset);
-                ByteBuffer chunk = ByteBuffer.wrap(data, offset, chunkSize);
-                logClient("Отправка части: " + chunkSize + " байт");
+                ByteBuffer chunk = ByteBuffer.wrap(combinedData, offset, chunkSize);
+                logClient("Отправка части для запроса ["+requestId+"]: " + chunkSize + " байт");
                 session.getBasicRemote().sendBinary(chunk, false);
                 offset += chunkSize;
             }
 
-            logClient("Отправка завершающей части");
+            logClient("Отправка завершающей части ["+requestId+"]:");
             session.getBasicRemote().sendBinary(ByteBuffer.allocate(0), true);
-            logClient("завершающая часть отправлена");
+            logClient("завершающая часть для запроса ["+requestId+"] отправлена");
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
+
+
+
 }
