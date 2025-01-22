@@ -216,6 +216,7 @@ public class UtilsLayer {
                     "{\"requestId\": \"%s\", \"data\": \"%s\"}",
                     requestId, message.replace("\"", "\\\"")
             );
+            logClient(jsonMessage);
             session.getBasicRemote().sendText(jsonMessage);
             logClient("Текстовое сообщение для запроса ["+requestId+"] отправлено: " + jsonMessage.length() + " символов");
         } catch (Exception e) {
