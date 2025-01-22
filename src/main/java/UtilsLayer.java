@@ -209,50 +209,158 @@ public class UtilsLayer {
         }
     }
 
-    public static void sendTextMessage(Session session,  String requestId, String message) {
+//    public static void sendTextMessage(Session session, String requestId, String message) {
+//        try {
+//            // Формируем JSON-сообщение с requestId и данными
+//            String jsonMessage = String.format(
+//                    "{\"requestId\": \"%s\", \"data\": \"%s\"}",
+//                    requestId, message.replace("\"", "\\\"")
+//            );
+//
+//            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
+//
+//            // Разбиваем сообщение на части
+//            int length = jsonMessage.length();
+//            int offset = 0;
+//
+//            while (offset < length) {
+//                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
+//                String chunk = jsonMessage.substring(offset, offset + chunkSize);
+//                boolean isLast = (offset + chunkSize >= length);
+//
+//                // Отправляем часть сообщения
+//                session.getBasicRemote().sendText(chunk, isLast);
+//                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов");
+//
+//                offset += chunkSize;
+//            }
+//
+//            logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью");
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//        }
+//    }
+//
+
+
+    public static void sendTextMessage(Session session, String requestId, String message) {
         try {
-            // Формируем JSON-сообщение с requestId и данными
-            String jsonMessage = String.format(
-                    "{\"requestId\": \"%s\", \"data\": \"%s\"}",
-                    requestId, message.replace("\"", "\\\"")
-            );
-            logClient(jsonMessage);
-            session.getBasicRemote().sendText(jsonMessage);
-            logClient("Текстовое сообщение для запроса ["+requestId+"] отправлено: " + jsonMessage.length() + " символов");
+            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
+
+            int length = message.length();
+            int offset = 0;
+
+            while (offset < length) {
+                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
+                String chunk = message.substring(offset, offset + chunkSize);
+                boolean isLast = (offset + chunkSize >= length);
+
+                // Формируем JSON-сообщение для отправки
+                String jsonChunk = String.format(
+                        "{\"requestId\": \"%s\", \"data\": \"%s\", \"isLast\": %b}",
+                        requestId,
+                        chunk.replace("\"", "\\\""), // Экранируем кавычки внутри данных
+                        isLast
+                );
+
+                // Отправляем часть сообщения
+                session.getBasicRemote().sendText(jsonChunk);
+                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов");
+
+                offset += chunkSize;
+            }
+
+            logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью");
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
-//Добавьте requestId в начало данных. первые байты содержат requestId (UUID), а остальные — данные
+
+
+
+    //    public static void sendTextMessage(Session session,  String requestId, String message) {
+//        try {
+//            // Формируем JSON-сообщение с requestId и данными
+//            String jsonMessage = String.format(
+//                    "{\"requestId\": \"%s\", \"data\": \"%s\"}",
+//                    requestId, message.replace("\"", "\\\"")
+//            );
+//            logClient(jsonMessage);
+//            session.getBasicRemote().sendText(jsonMessage);
+//            logClient("Текстовое сообщение для запроса ["+requestId+"] отправлено: " + jsonMessage.length() + " символов");
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//        }
+//    }
+//
+//    public static void sendBinaryMessage(Session session, String requestId, byte[] data) {
+//        try {
+//
+//            // Преобразуем requestId в байты (например, UUID)
+//            byte[] requestIdBytes = requestId.getBytes(StandardCharsets.UTF_8);
+//            // Создаем новый массив для объединения requestId и данных
+//            byte[] combinedData = new byte[requestIdBytes.length + data.length];
+//            System.arraycopy(requestIdBytes, 0, combinedData, 0, requestIdBytes.length);
+//            System.arraycopy(data, 0, combinedData, requestIdBytes.length, data.length);
+//
+//            int length = data.length;
+//            int offset = 0;
+//
+//            while (offset < length) {
+//                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
+//                ByteBuffer chunk = ByteBuffer.wrap(combinedData, offset, chunkSize);
+//                logClient("Отправка части для запроса ["+requestId+"]: " + chunkSize + " байт");
+//                session.getBasicRemote().sendBinary(chunk, false);
+//                offset += chunkSize;
+//            }
+//
+//            logClient("Отправка завершающей части ["+requestId+"]:");
+//            session.getBasicRemote().sendBinary(ByteBuffer.allocate(0), true);
+//            logClient("завершающая часть для запроса ["+requestId+"] отправлена");
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//        }
+//    }
+
+
+    //Добавьте requestId в начало данных. первые байты содержат requestId (UUID), а остальные — данные
     public static void sendBinaryMessage(Session session, String requestId, byte[] data) {
         try {
-
-            // Преобразуем requestId в байты (например, UUID)
-            byte[] requestIdBytes = requestId.getBytes(StandardCharsets.UTF_8);
-            // Создаем новый массив для объединения requestId и данных
-            byte[] combinedData = new byte[requestIdBytes.length + data.length];
-            System.arraycopy(requestIdBytes, 0, combinedData, 0, requestIdBytes.length);
-            System.arraycopy(data, 0, combinedData, requestIdBytes.length, data.length);
+            logClient("Отправка бинарного сообщения для запроса [" + requestId + "]");
 
             int length = data.length;
             int offset = 0;
 
             while (offset < length) {
                 int chunkSize = Math.min(BUFFER_SIZE, length - offset);
-                ByteBuffer chunk = ByteBuffer.wrap(combinedData, offset, chunkSize);
-                logClient("Отправка части для запроса ["+requestId+"]: " + chunkSize + " байт");
-                session.getBasicRemote().sendBinary(chunk, false);
+                byte[] chunkData = new byte[chunkSize];
+
+                System.arraycopy(data, offset, chunkData, 0, chunkSize);
+                boolean isLast = (offset + chunkSize >= length);
+
+                // Формируем полный пакет с метаданными
+                ByteBuffer chunk = ByteBuffer.allocate(requestId.length() + chunkSize); // requestId length + данные
+                chunk.putInt(requestId.length()); // Длина requestId
+                chunk.put(requestId.getBytes(StandardCharsets.UTF_8)); // Сам requestId
+                chunk.put(chunkData); // Данные
+                chunk.flip();
+
+                // Отправляем текущий фрагмент
+                session.getBasicRemote().sendBinary(chunk, isLast);
+                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт");
+
                 offset += chunkSize;
             }
 
-            logClient("Отправка завершающей части ["+requestId+"]:");
-            session.getBasicRemote().sendBinary(ByteBuffer.allocate(0), true);
-            logClient("завершающая часть для запроса ["+requestId+"] отправлена");
+            logClient("Бинарное сообщение для запроса [" + requestId + "] отправлено полностью");
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
+
+
+
 
 
 
