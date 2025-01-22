@@ -242,6 +242,7 @@ public class UtilsLayer {
 //    }
 //
 
+import com.google.gson.JsonObject;
 
     public static void sendTextMessage(Session session, String requestId, String message) {
         try {
@@ -255,13 +256,14 @@ public class UtilsLayer {
                 String chunk = message.substring(offset, offset + chunkSize);
                 boolean isLast = (offset + chunkSize >= length);
 
-                // Формируем JSON-сообщение для отправки
-                String jsonChunk = String.format(
-                        "{\"requestId\": \"%s\", \"data\": \"%s\", \"isLast\": %b}",
-                        requestId,
-                        chunk.replace("\"", "\\\""), // Экранируем кавычки внутри данных
-                        isLast
-                );
+                // Формируем JSON-объект для отправки
+                JsonObject json = new JsonObject();
+                json.addProperty("requestId", requestId);
+                json.addProperty("data", chunk);
+                json.addProperty("isLast", isLast);
+
+                // Преобразуем объект в строку JSON
+                String jsonChunk = json.toString();
 
                 // Отправляем часть сообщения
                 session.getBasicRemote().sendText(jsonChunk);
@@ -272,10 +274,44 @@ public class UtilsLayer {
 
             logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью");
         } catch (Exception e) {
+            logClient("Ошибка при отправке текстового сообщения для запроса [" + requestId + "]: " + e.getMessage());
             e.printStackTrace();
         }
     }
 
+//    public static void sendTextMessage(Session session, String requestId, String message) {
+//        try {
+//            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
+//
+//            int length = message.length();
+//            int offset = 0;
+//
+//            while (offset < length) {
+//                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
+//                String chunk = message.substring(offset, offset + chunkSize);
+//                boolean isLast = (offset + chunkSize >= length);
+//
+//                // Формируем JSON-сообщение для отправки
+//                String jsonChunk = String.format(
+//                        "{\"requestId\": \"%s\", \"data\": \"%s\", \"isLast\": %b}",
+//                        requestId,
+//                        chunk.replace("\"", "\\\""), // Экранируем кавычки внутри данных
+//                        isLast
+//                );
+//
+//                // Отправляем часть сообщения
+//                session.getBasicRemote().sendText(jsonChunk);
+//                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов");
+//
+//                offset += chunkSize;
+//            }
+//
+//            logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью");
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//        }
+//    }
+//
 
 
 
