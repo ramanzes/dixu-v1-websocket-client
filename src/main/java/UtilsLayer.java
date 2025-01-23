@@ -1,5 +1,6 @@
 import com.google.gson.JsonObject;
 
+import java.security.MessageDigest;
 import javax.websocket.Session;
 import java.io.*;
 import java.net.HttpURLConnection;
@@ -8,6 +9,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.UUID;
 
 public class UtilsLayer {
@@ -364,10 +366,26 @@ public class UtilsLayer {
 //    }
 
 
+
+    private static String calculateHash(byte[] data) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(data);
+            return Base64.getEncoder().encodeToString(hash);
+        } catch (Exception e) {
+            return "Ошибка вычисления хэша";
+        }
+    }
+
     //Добавьте requestId в начало данных. первые байты содержат requestId (UUID), а остальные — данные
     public static void sendBinaryMessage(Session session, String requestId, byte[] data) {
         try {
             logClient("Отправка бинарного сообщения для запроса [" + requestId + "]");
+
+            // Вычисление хэша отправляемых данных
+            String dataHash = calculateHash(data);
+            logClient("Хэш данных для запроса [" + requestId + "]: " + dataHash);
+
 
             int length = data.length;
             int offset = 0;
@@ -389,7 +407,6 @@ public class UtilsLayer {
                 chunk.put(requestId.getBytes(StandardCharsets.UTF_8)); // Сам requestId
                 chunk.put(chunkData); // Данные
                 chunk.flip();
-
                 // Отправляем текущий фрагмент
                 session.getBasicRemote().sendBinary(chunk, isLast);
                 logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт");
