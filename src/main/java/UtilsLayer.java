@@ -1,3 +1,5 @@
+import com.google.gson.JsonObject;
+
 import javax.websocket.Session;
 import java.io.*;
 import java.net.HttpURLConnection;
@@ -242,7 +244,39 @@ public class UtilsLayer {
 //    }
 //
 
-import com.google.gson.JsonObject;
+
+//    public static void sendTextMessage(Session session, String requestId, String message) {
+//        try {
+//            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
+//
+//            int length = message.length();
+//            int offset = 0;
+//
+//            while (offset < length) {
+//                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
+//                String chunk = message.substring(offset, offset + chunkSize);
+//                boolean isLast = (offset + chunkSize >= length);
+//
+//                // Формируем JSON-сообщение для отправки
+//                String jsonChunk = String.format(
+//                        "{\"requestId\": \"%s\", \"data\": \"%s\", \"isLast\": %b}",
+//                        requestId,
+//                        chunk.replace("\"", "\\\""), // Экранируем кавычки внутри данных
+//                        isLast
+//                );
+//
+//                // Отправляем часть сообщения
+//                session.getBasicRemote().sendText(jsonChunk);
+//                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов");
+//
+//                offset += chunkSize;
+//            }
+//
+//            logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью");
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//        }
+//    }
 
     public static void sendTextMessage(Session session, String requestId, String message) {
         try {
@@ -279,39 +313,7 @@ import com.google.gson.JsonObject;
         }
     }
 
-//    public static void sendTextMessage(Session session, String requestId, String message) {
-//        try {
-//            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
-//
-//            int length = message.length();
-//            int offset = 0;
-//
-//            while (offset < length) {
-//                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
-//                String chunk = message.substring(offset, offset + chunkSize);
-//                boolean isLast = (offset + chunkSize >= length);
-//
-//                // Формируем JSON-сообщение для отправки
-//                String jsonChunk = String.format(
-//                        "{\"requestId\": \"%s\", \"data\": \"%s\", \"isLast\": %b}",
-//                        requestId,
-//                        chunk.replace("\"", "\\\""), // Экранируем кавычки внутри данных
-//                        isLast
-//                );
-//
-//                // Отправляем часть сообщения
-//                session.getBasicRemote().sendText(jsonChunk);
-//                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов");
-//
-//                offset += chunkSize;
-//            }
-//
-//            logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью");
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//        }
-//    }
-//
+
 
 
 
