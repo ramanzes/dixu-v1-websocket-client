@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 public class UtilsLayer {
-    public static final int BUFFER_SIZE = 1024;
+    public static final int BUFFER_SIZE = 4096;
     public static String getTimeNow(){
         // Получаем текущее время в человеческом формате
         LocalDateTime now = LocalDateTime.now();
@@ -287,6 +287,7 @@ public class UtilsLayer {
 
             while (offset < length) {
                 int chunkSize = Math.min(BUFFER_SIZE, length - offset);
+
                 String chunk = message.substring(offset, offset + chunkSize);
                 boolean isLast = (offset + chunkSize >= length);
 
