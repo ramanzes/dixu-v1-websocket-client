@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 public class UtilsLayer {
-    public static final int BUFFER_SIZE = 8192;
+    public static final int BUFFER_SIZE = 1024;
     public static String getTimeNow(){
         // Получаем текущее время в человеческом формате
         LocalDateTime now = LocalDateTime.now();
