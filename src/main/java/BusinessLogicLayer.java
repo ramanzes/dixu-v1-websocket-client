@@ -40,15 +40,15 @@ public class BusinessLogicLayer {
                 } else if (pageContent instanceof byte[]) {
                     // Бинарные данные (изображения, шрифты и т.д.)
                     byte[] data = (byte[]) pageContent;
-                    String httpResponse = "HTTP/1.1 200 OK\r\n"
-                            + "Content-Type: " + contentType + "\r\n"
-                            + "Content-Length: " + data.length + "\r\n"
-                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ
-                            + "\r\n";
-                    UtilsLayer.logClient(contentType);
-                    // Объединяем заголовки и данные в один бинарный поток
+//                    String httpResponse = "HTTP/1.1 200 OK\r\n"
+//                            + "Content-Type: " + contentType + "\r\n"
+//                            + "Content-Length: " + data.length + "\r\n"
+//                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ
+//                            + "\r\n";
+//                    UtilsLayer.logClient(contentType);
+//                    // Объединяем заголовки и данные в один бинарный поток
                     ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                    outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
+//                    outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
                     outputStream.write(data); // Данные
 
                     UtilsLayer.logClient("Отправка бинарных данных: " + outputStream.toByteArray().length + " байт");
