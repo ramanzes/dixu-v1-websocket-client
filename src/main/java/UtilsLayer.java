@@ -384,7 +384,7 @@ public class UtilsLayer {
 
             // Вычисление хэша отправляемых данных
             String dataHash = calculateHash(data);
-            logClient("Получены данные для запроса [" + requestId + "]: " + Base64.getEncoder().encodeToString(data));
+//            logClient("Получены данные для запроса [" + requestId + "]: " + Base64.getEncoder().encodeToString(data));
             logClient("Хэш данных для запроса [" + requestId + "]: " + dataHash);
 
 
