@@ -11,6 +11,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 public class UtilsLayer {
+    //при отправке текстовых в json возникает ошибка если буфер будет 8192, а для бинарных нормально. поэтому 4096
     public static final int BUFFER_SIZE = 4096;
     public static String getTimeNow(){
         // Получаем текущее время в человеческом формате
@@ -372,7 +373,8 @@ public class UtilsLayer {
             int offset = 0;
 
             while (offset < length) {
-                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
+                //при отправке текстовых в json возникает ошибка если буфер будет 8192, а для бинарных нормально. поэтому 4096*2
+                int chunkSize = Math.min(BUFFER_SIZE*2, length - offset);
                 byte[] chunkData = new byte[chunkSize];
 
                 System.arraycopy(data, offset, chunkData, 0, chunkSize);

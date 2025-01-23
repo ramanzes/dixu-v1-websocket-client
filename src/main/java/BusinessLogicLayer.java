@@ -45,7 +45,7 @@ public class BusinessLogicLayer {
                             + "Content-Length: " + data.length + "\r\n"
                             + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ
                             + "\r\n";
-
+                    UtilsLayer.logClient(contentType);
                     // Объединяем заголовки и данные в один бинарный поток
                     ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                     outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
