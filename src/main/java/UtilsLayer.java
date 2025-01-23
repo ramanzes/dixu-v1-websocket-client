@@ -280,7 +280,7 @@ public class UtilsLayer {
 
     public static void sendTextMessage(Session session, String requestId, String message) {
         try {
-            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
+//            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
 
             int length = message.length();
             int offset = 0;
@@ -378,8 +378,12 @@ public class UtilsLayer {
                 System.arraycopy(data, offset, chunkData, 0, chunkSize);
                 boolean isLast = (offset + chunkSize >= length);
 
+                // Вычисляем размер буфера (4 байта для длины requestId, длина самого requestId, плюс данные)
+                int bufferSize = Integer.BYTES + requestId.length() + chunkSize;
+                ByteBuffer chunk = ByteBuffer.allocate(bufferSize);
+
                 // Формируем полный пакет с метаданными
-                ByteBuffer chunk = ByteBuffer.allocate(requestId.length() + chunkSize); // requestId length + данные
+                //ByteBuffer chunk = ByteBuffer.allocate(requestId.length() + chunkSize); // requestId length + данные
                 chunk.putInt(requestId.length()); // Длина requestId
                 chunk.put(requestId.getBytes(StandardCharsets.UTF_8)); // Сам requestId
                 chunk.put(chunkData); // Данные
