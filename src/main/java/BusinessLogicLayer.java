@@ -36,8 +36,7 @@ public class BusinessLogicLayer {
                             + pageContentUpdatePath;
 
                     // Отправляем текстовое сообщение
-//                    UtilsLayer.sendTextMessage(session, requestId, httpResponse);
-                    UtilsLayer.sendTextMessage(session, requestId, pageContentUpdatePath);
+                    UtilsLayer.sendTextMessage(session, requestId, httpResponse);
                 } else if (pageContent instanceof byte[]) {
                     // Бинарные данные (изображения, шрифты и т.д.)
                     byte[] data = (byte[]) pageContent;
