@@ -97,11 +97,13 @@ public class BusinessLogicLayer {
         boolean isCss = contentType.startsWith("text/css");
         boolean isJs = contentType.contains("javascript");
 
+
         // Регулярные выражения для поиска путей
 //        String htmlRegex = "(href|src|background-image)\\s*=\\s*[\"']([^\"']+)[\"']";
         String htmlRegex = "(href|src|background-image|action)\\s*=\\s*[\"']([^\"']+)[\"']";
         String cssRegex = "url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)";
         String jsRegex = "['\"](/[^'\"]+)['\"]";
+        String jsVarRegex = "(const|let|var)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*=\\s*[\"'](/[^\"']+)[\"'];";
 
         // Если тип контента не поддерживается, возвращаем контент без изменений
         if (!isHtml && !isCss && !isJs) {
@@ -113,6 +115,7 @@ public class BusinessLogicLayer {
         if (isHtml) {
             content = applyRegex(content, htmlRegex, "html");
             content = applyRegex(content, cssRegex, "css");
+            content = applyRegex(content, jsVarRegex, "js-var");
 //            content = applyRegex(content, jsRegex, "js");
         } else if (isCss) {
             // Если это CSS, обрабатываем только CSS
