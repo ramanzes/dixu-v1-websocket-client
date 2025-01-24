@@ -25,44 +25,42 @@ public class UtilsLayer {
         double durationInMillis = duration / 1_000_000.0; // Преобразуем в миллисекунды
         return formattedTime+"("+durationInMillis+"ms)";
     };
+
+    //для логов в продакшен
     public static void logClient(String logs) {
-        System.out.print("websocket-client Logs("+getTimeNow()+"): dev=["+WebSocketLayer.DEVICEID+"]:");
-        StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
-        StackTraceElement caller = stackTrace[2]; // 0 - это getStackTrace, 1 - logClient, 2 - вызывающий метод
-        String className = caller.getClassName();
-        String methodName = caller.getMethodName();
-        System.out.println("[" + className + "." + methodName + "] " + logs);
+           System.out.print("websocket-client Logs(" + getTimeNow() + "): dev=[" + WebSocketLayer.DEVICEID + "]:");
+           StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
+           StackTraceElement caller = stackTrace[2]; // 0 - это getStackTrace, 1 - logClient, 2 - вызывающий метод
+           String className = caller.getClassName();
+           String methodName = caller.getMethodName();
+           System.out.println("[" + className + "." + methodName + "] " + logs);
     }
 
-//    public static String fetchPageFromLocalServer(String urlString) {
-//        StringBuilder content = new StringBuilder();
-//        try {
-//            URL url = new URL(urlString);
-//            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-//            connection.setRequestMethod("GET");
-//
-//            BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()));
-//            String inputLine;
-//            while ((inputLine = in.readLine()) != null) {
-//                content.append(inputLine).append("\n");
-//            }
-//            in.close();
-//            connection.disconnect();
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//        }
-//        return content.toString();
-//    }
+    //логи для дебага
+    //неважно что ставит пользователь true или false так как если он указывает этот параметр, то будет действовать условие из константы. благодаря перезагрузки метода
+    public static void logClient(String logs, boolean debug) {
+        if (WebSocketLayer.DEBUG) {
+            System.out.print("websocket-client Logs(" + getTimeNow() + "): dev=[" + WebSocketLayer.DEVICEID + "]:");
+            StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
+            StackTraceElement caller = stackTrace[2]; // 0 - это getStackTrace, 1 - logClient, 2 - вызывающий метод
+            String className = caller.getClassName();
+            String methodName = caller.getMethodName();
+            System.out.println("[" + className + "." + methodName + "] " + logs);
+        }
+    }
 
+
+//метод получение данных из потока соединения
     public static Object fetchResourceFromLocalServer(String urlString, String contentType) {
         try {
             URL url = new URL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");
 
-//            String contentType = connection.getContentType(); // Получаем тип контента
+            String contentType_ = connection.getContentType(); // Получаем тип контента не нужно так передаётся в аргументах, полученных напрямую с прокси по типу запроса
 
-            UtilsLayer.logClient("contentType = "+contentType);
+            UtilsLayer.logClient( "сравним contentType_ = "+contentType_,true);
+            UtilsLayer.logClient("сравним contentType = "+contentType, true);
 
             if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
                 // Текстовые данные (HTML, CSS, JS)
@@ -74,9 +72,9 @@ public class UtilsLayer {
                         content.append(inputLine).append("\n");
                     }
                 }
-                UtilsLayer.logClient("текстовые данные");
+                UtilsLayer.logClient("текстовые данные",true);
                 return content.toString();
-            } else {
+            } else if (contentType != null) {
                 // Бинарные данные (изображения, шрифты и т.д.)
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                 try (InputStream inputStream = connection.getInputStream()) {
@@ -85,15 +83,19 @@ public class UtilsLayer {
                     while ((bytesRead = inputStream.read(buffer)) != -1) {
                         outputStream.write(buffer, 0, bytesRead);
                     }
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    return new byte[0]; // Возвращаем пустой массив в случае ошибки
                 }
-
                 UtilsLayer.logClient("бинарные данные");
                 return outputStream.toByteArray();
             }
+
         } catch (Exception e) {
             e.printStackTrace();
-            return new byte[0]; // Возвращаем пустой массив в случае ошибки
+            return null;
         }
+        return null;
     }
 
     public static String getContentType(String resourcePath) {
@@ -107,20 +109,13 @@ public class UtilsLayer {
         if (resourcePath.endsWith(".tmpl")) {
             UtilsLayer.logClient(resourcePath+" text");
             return "text/css";
-        } else if (resourcePath.endsWith(".htm")) {
-
-            UtilsLayer.logClient(resourcePath+" text");
-            return "text/html";
-        } else if (resourcePath.endsWith(".html")) {
-
+        } else if (resourcePath.endsWith(".html") || resourcePath.endsWith(".htm")) {
             UtilsLayer.logClient(resourcePath+" text");
             return "text/html";
         } else if (resourcePath.endsWith(".css")) {
-
             UtilsLayer.logClient(resourcePath+" text");
             return "text/css";
         } else if (resourcePath.endsWith(".js")) {
-
             UtilsLayer.logClient(resourcePath+" js");
             return "application/javascript";
         } else if (resourcePath.endsWith(".png")) {
@@ -141,145 +136,76 @@ public class UtilsLayer {
             return "image/svg+xml";
         }
          else if (resourcePath.endsWith(".webp")) {
-        UtilsLayer.logClient(resourcePath+" image/webp");
-        return "image/webp";
-    }
-        else if (resourcePath.endsWith(".ico")) {
+            UtilsLayer.logClient(resourcePath + " image/webp");
+            return "image/webp";
+        } else if (resourcePath.endsWith(".ico")) {
             UtilsLayer.logClient(resourcePath+" ico");
             return "image/x-icon";
         } else if (resourcePath.endsWith(".woff")) {
-
             UtilsLayer.logClient(resourcePath+" woff");
             return "font/woff";
         } else if (resourcePath.endsWith(".woff2")) {
-
             UtilsLayer.logClient(resourcePath+" woff2");
             return "font/woff2";
         } else if (resourcePath.endsWith(".ttf")) {
-
             UtilsLayer.logClient(resourcePath+" tft");
             return "font/ttf";
         } else if (resourcePath.endsWith(".eot")) {
-
             UtilsLayer.logClient(resourcePath+" fontonject");
             return "application/vnd.ms-fontobject";
         } else if (resourcePath.endsWith(".otf")) {
-
             UtilsLayer.logClient(resourcePath+" otf");
             return "font/otf";
-//        } else if (resourcePath.endsWith(".html") || resourcePath.endsWith(".htm")) {
-//            return "text/html";
-//        } else if (resourcePath.endsWith(".json")) {
-//            return "application/json";
-//        } else if (resourcePath.endsWith(".xml")) {
-//            return "application/xml";
-//        } else if (resourcePath.endsWith(".txt")) {
-//            return "text/plain";
-//        } else if (resourcePath.endsWith(".pdf")) {
-//            return "application/pdf";
-//        } else if (resourcePath.endsWith(".zip")) {
-//            return "application/zip";
-//        } else if (resourcePath.endsWith(".tar")) {
-//            return "application/x-tar";
-//        } else if (resourcePath.endsWith(".gz")) {
-//            return "application/gzip";
-//        } else if (resourcePath.endsWith(".mp3")) {
-//            return "audio/mpeg";
-//        } else if (resourcePath.endsWith(".wav")) {
-//            return "audio/wav";
-//        } else if (resourcePath.endsWith(".mp4")) {
-//            return "video/mp4";
-//        } else if (resourcePath.endsWith(".webm")) {
-//            return "video/webm";
-//        } else if (resourcePath.endsWith(".ogg")) {
-//            return "audio/ogg";
-//        } else if (resourcePath.endsWith(".webp")) {
-//            return "image/webp";
-//        } else if (resourcePath.endsWith(".csv")) {
-//            return "text/csv";
-//        } else if (resourcePath.endsWith(".doc")) {
-//            return "application/msword";
-//        } else if (resourcePath.endsWith(".docx")) {
-//            return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-//        } else if (resourcePath.endsWith(".xls")) {
-//            return "application/vnd.ms-excel";
-//        } else if (resourcePath.endsWith(".xlsx")) {
-//            return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-//        } else if (resourcePath.endsWith(".ppt")) {
-//            return "application/vnd.ms-powerpoint";
-//        } else if (resourcePath.endsWith(".pptx")) {
-//            return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+        } else if (resourcePath.endsWith(".html") || resourcePath.endsWith(".htm")) {
+            return "text/html";
+        } else if (resourcePath.endsWith(".json")) {
+            return "application/json";
+        } else if (resourcePath.endsWith(".xml")) {
+            return "application/xml";
+        } else if (resourcePath.endsWith(".txt")) {
+            return "text/plain";
+        } else if (resourcePath.endsWith(".pdf")) {
+            return "application/pdf";
+        } else if (resourcePath.endsWith(".zip")) {
+            return "application/zip";
+        } else if (resourcePath.endsWith(".tar")) {
+            return "application/x-tar";
+        } else if (resourcePath.endsWith(".gz")) {
+            return "application/gzip";
+        } else if (resourcePath.endsWith(".mp3")) {
+            return "audio/mpeg";
+        } else if (resourcePath.endsWith(".wav")) {
+            return "audio/wav";
+        } else if (resourcePath.endsWith(".mp4")) {
+            return "video/mp4";
+        } else if (resourcePath.endsWith(".webm")) {
+            return "video/webm";
+        } else if (resourcePath.endsWith(".ogg")) {
+            return "audio/ogg";
+        } else if (resourcePath.endsWith(".webp")) {
+            return "image/webp";
+        } else if (resourcePath.endsWith(".csv")) {
+            return "text/csv";
+        } else if (resourcePath.endsWith(".doc")) {
+            return "application/msword";
+        } else if (resourcePath.endsWith(".docx")) {
+            return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        } else if (resourcePath.endsWith(".xls")) {
+            return "application/vnd.ms-excel";
+        } else if (resourcePath.endsWith(".xlsx")) {
+            return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        } else if (resourcePath.endsWith(".ppt")) {
+            return "application/vnd.ms-powerpoint";
+        } else if (resourcePath.endsWith(".pptx")) {
+            return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
         } else {
             return "application/octet-stream"; // По умолчанию для неизвестных типов
         }
     }
 
-//    public static void sendTextMessage(Session session, String requestId, String message) {
-//        try {
-//            // Формируем JSON-сообщение с requestId и данными
-//            String jsonMessage = String.format(
-//                    "{\"requestId\": \"%s\", \"data\": \"%s\"}",
-//                    requestId, message.replace("\"", "\\\"")
-//            );
-//
-//            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
-//
-//            // Разбиваем сообщение на части
-//            int length = jsonMessage.length();
-//            int offset = 0;
-//
-//            while (offset < length) {
-//                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
-//                String chunk = jsonMessage.substring(offset, offset + chunkSize);
-//                boolean isLast = (offset + chunkSize >= length);
-//
-//                // Отправляем часть сообщения
-//                session.getBasicRemote().sendText(chunk, isLast);
-//                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов");
-//
-//                offset += chunkSize;
-//            }
-//
-//            logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью");
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//        }
-//    }
-//
 
 
-//    public static void sendTextMessage(Session session, String requestId, String message) {
-//        try {
-//            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
-//
-//            int length = message.length();
-//            int offset = 0;
-//
-//            while (offset < length) {
-//                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
-//                String chunk = message.substring(offset, offset + chunkSize);
-//                boolean isLast = (offset + chunkSize >= length);
-//
-//                // Формируем JSON-сообщение для отправки
-//                String jsonChunk = String.format(
-//                        "{\"requestId\": \"%s\", \"data\": \"%s\", \"isLast\": %b}",
-//                        requestId,
-//                        chunk.replace("\"", "\\\""), // Экранируем кавычки внутри данных
-//                        isLast
-//                );
-//
-//                // Отправляем часть сообщения
-//                session.getBasicRemote().sendText(jsonChunk);
-//                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов");
-//
-//                offset += chunkSize;
-//            }
-//
-//            logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью");
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//        }
-//    }
+
 
     public static void sendTextMessage(Session session, String requestId, String message) {
         try {
@@ -317,53 +243,6 @@ public class UtilsLayer {
         }
     }
 
-
-
-
-
-    //    public static void sendTextMessage(Session session,  String requestId, String message) {
-//        try {
-//            // Формируем JSON-сообщение с requestId и данными
-//            String jsonMessage = String.format(
-//                    "{\"requestId\": \"%s\", \"data\": \"%s\"}",
-//                    requestId, message.replace("\"", "\\\"")
-//            );
-//            logClient(jsonMessage);
-//            session.getBasicRemote().sendText(jsonMessage);
-//            logClient("Текстовое сообщение для запроса ["+requestId+"] отправлено: " + jsonMessage.length() + " символов");
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//        }
-//    }
-//
-//    public static void sendBinaryMessage(Session session, String requestId, byte[] data) {
-//        try {
-//
-//            // Преобразуем requestId в байты (например, UUID)
-//            byte[] requestIdBytes = requestId.getBytes(StandardCharsets.UTF_8);
-//            // Создаем новый массив для объединения requestId и данных
-//            byte[] combinedData = new byte[requestIdBytes.length + data.length];
-//            System.arraycopy(requestIdBytes, 0, combinedData, 0, requestIdBytes.length);
-//            System.arraycopy(data, 0, combinedData, requestIdBytes.length, data.length);
-//
-//            int length = data.length;
-//            int offset = 0;
-//
-//            while (offset < length) {
-//                int chunkSize = Math.min(BUFFER_SIZE, length - offset);
-//                ByteBuffer chunk = ByteBuffer.wrap(combinedData, offset, chunkSize);
-//                logClient("Отправка части для запроса ["+requestId+"]: " + chunkSize + " байт");
-//                session.getBasicRemote().sendBinary(chunk, false);
-//                offset += chunkSize;
-//            }
-//
-//            logClient("Отправка завершающей части ["+requestId+"]:");
-//            session.getBasicRemote().sendBinary(ByteBuffer.allocate(0), true);
-//            logClient("завершающая часть для запроса ["+requestId+"] отправлена");
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//        }
-//    }
 
 
 

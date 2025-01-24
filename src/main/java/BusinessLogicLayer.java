@@ -28,19 +28,20 @@ public class BusinessLogicLayer {
                     String pageContentUpdatePath = (String) pageContent;
                     pageContentUpdatePath = modifyHtmlPaths(pageContentUpdatePath, contentType); // Модифицируем пути
 
-                    String httpResponse = "HTTP/1.1 200 OK\r\n"
-                            + "Content-Type: " + contentType + "\r\n"
-                            + "Content-Length: " + pageContentUpdatePath.length() + "\r\n"
-                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ
-                            + "\r\n"
-                            + pageContentUpdatePath;
+//                    String httpResponse = "HTTP/1.1 200 OK\r\n"
+//                            + "Content-Type: " + contentType + "\r\n"
+//                            + "Content-Length: " + pageContentUpdatePath.length() + "\r\n"
+////                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ. уже не нужно так как передаём отдельным полем в  json при отправке сообщения
+//                            + "\r\n"
+//                            + pageContentUpdatePath;
 
                     // Отправляем текстовое сообщение
-                    UtilsLayer.sendTextMessage(session, requestId, httpResponse);
+//                    UtilsLayer.sendTextMessage(session, requestId, httpResponse);
+                    UtilsLayer.sendTextMessage(session, requestId, pageContentUpdatePath);
                 } else if (pageContent instanceof byte[]) {
                     // Бинарные данные (изображения, шрифты и т.д.)
                     byte[] data = (byte[]) pageContent;
-//                    String httpResponse = "HTTP/1.1 200 OK\r\n"
+//                    String httpResponse = "HTTP/1.1 200 OK\r\n"               // для бинарных данных html заголовки не нужны
 //                            + "Content-Type: " + contentType + "\r\n"
 //                            + "Content-Length: " + data.length + "\r\n"
 //                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ
@@ -77,21 +78,18 @@ public class BusinessLogicLayer {
      */
     private boolean isHtmlPageRequest(String resourcePath) {
         // Если путь заканчивается на "/" или на ".html", это запрос к HTML-странице
-//        return resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm");
-        return resourcePath.isEmpty() ||
-                resourcePath.equals("/") ||
-                resourcePath.endsWith(".html") ||
-                resourcePath.endsWith(".htm") ||
-                resourcePath.endsWith(".js") ||
-                resourcePath.endsWith(".css") ||
-                !resourcePath.contains(".");
+        if (resourcePath.isEmpty() || resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm") || resourcePath.endsWith(".js") || resourcePath.endsWith(".css") || !resourcePath.contains("."))
+        {
+            UtilsLayer.logClient("ресурс определён как html", true);
+            return true;
+        }
+        UtilsLayer.logClient("ресурс НЕ определён как html", true);
+        return false;
     }
-    /**
-     * Модифицирует пути в HTML-контенте, добавляя префикс "/p/device-123/" к ссылкам.
-     */
+
 
     /**
-     * Модифицирует пути в HTML, CSS и JS контенте, добавляя префикс "/p/deviceid-123/" к ссылкам.
+     * Модифицирует пути в HTML, CSS и JS контенте, добавляя префикс "/p/{deviceid}/" к ссылкам.
      */
     private String modifyHtmlPaths(String content, String contentType) {
         // Определяем, какой тип контента обрабатываем
@@ -168,76 +166,6 @@ public class BusinessLogicLayer {
     }
 
 
-
-//    private String modifyHtmlPaths(String content, String contentType) {
-//        // Определяем, какой тип контента обрабатываем
-//        boolean isHtml = contentType.startsWith("text/html");
-//        boolean isCss = contentType.startsWith("text/css");
-//        boolean isJs = contentType.contains("javascript");
-//
-//        // Регулярное выражение для поиска путей в HTML, CSS и JS
-//        String regex;
-//        if (isHtml) {
-//            // Для HTML ищем атрибуты href, src и background-image
-//            UtilsLayer.logClient("isHtml");
-//            regex = "(href|src|background-image)\\s*=\\s*[\"']([^\"']+)[\"']";
-//        } else if (isCss) {
-//            // Для CSS ищем url()
-//            UtilsLayer.logClient("isCss");
-//            regex = "url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)";
-//        } else if (isJs) {
-//            UtilsLayer.logClient("isJs");
-//            // Для JS ищем строки, начинающиеся с '/'
-//            regex = "['\"](/[^'\"]+)['\"]";
-//        } else {
-//            // Если тип контента не поддерживается, возвращаем контент без изменений
-//
-//            UtilsLayer.logClient("неизвестный тип контента");
-//            return content;
-//        }
-//
-//        java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(regex);
-//        java.util.regex.Matcher matcher = pattern.matcher(content);
-//
-//        StringBuffer modifiedContent = new StringBuffer();
-//
-//        while (matcher.find()) {
-//            String path;
-//            if (isHtml) {
-//                // Для HTML извлекаем путь из атрибутов href, src и background-image
-//                path = matcher.group(2);
-//            } else {
-//                // Для CSS и JS извлекаем путь из группы 1
-//                path = matcher.group(1);
-//            }
-//
-//            // Если путь начинается с "/" и не является абсолютным URL
-//            if (path.startsWith("/") && !path.startsWith("http://") && !path.startsWith("https://") && !path.startsWith("//")) {
-//                // Добавляем префикс
-//                String newPath = "/p/" + DEVICEID + path;
-//
-//                // Заменяем старое значение на новое
-//                if (isHtml) {
-//                    // Для HTML заменяем атрибуты href, src и background-image
-//                    matcher.appendReplacement(modifiedContent, matcher.group(1) + "=\"" + newPath + "\"");
-//                } else if (isCss) {
-//                    // Для CSS заменяем url()
-//                    matcher.appendReplacement(modifiedContent, "url('" + newPath + "')");
-//                } else if (isJs) {
-//                    // Для JS заменяем строки, начинающиеся с '/'
-//                    matcher.appendReplacement(modifiedContent, "'" + newPath + "'");
-//                }
-//            } else {
-//                // Оставляем путь без изменений
-//                matcher.appendReplacement(modifiedContent, matcher.group(0));
-//            }
-//        }
-//
-//        // Добавляем оставшуюся часть строки
-//        matcher.appendTail(modifiedContent);
-//
-//        return modifiedContent.toString();
-//    }
 
 
 }

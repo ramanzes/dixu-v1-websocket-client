@@ -10,6 +10,9 @@ public class WebSocketLayer {
     protected static final String DEVICEID = "device-123";
     private static final String IPWS = "172.16.42.2";
     private static final String PORTWS = "8080";
+//для логов, которые нужно только в режиме debug
+    public static final boolean DEBUG = true;
+
 
     private BusinessLogicLayer businessLogicLayer;
 
