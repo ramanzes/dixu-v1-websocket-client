@@ -114,7 +114,7 @@ public class BusinessLogicLayer {
         if (isHtml) {
             content = applyRegex(content, htmlRegex, "html");
             content = applyRegex(content, cssRegex, "css");
-            content = applyRegex(content, jsRegex, "js");
+//            content = applyRegex(content, jsRegex, "js");
         } else if (isCss) {
             // Если это CSS, обрабатываем только CSS
             content = applyRegex(content, cssRegex, "css");
