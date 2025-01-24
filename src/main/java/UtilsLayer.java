@@ -160,7 +160,7 @@ public class UtilsLayer {
             return "font/otf";
         } else if (resourcePath.endsWith(".html") || resourcePath.endsWith(".htm")) {
             return "text/html";
-        } else if (resourcePath.endsWith(".json")) {
+        } else if ((resourcePath.endsWith(".json")||(resourcePath.endsWith(".map")))) {
             return "application/json";
         } else if (resourcePath.endsWith(".xml")) {
             return "application/xml";
