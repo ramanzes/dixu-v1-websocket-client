@@ -28,12 +28,12 @@ public class BusinessLogicLayer {
                     String pageContentUpdatePath = (String) pageContent;
                     pageContentUpdatePath = modifyHtmlPaths(pageContentUpdatePath, contentType); // Модифицируем пути
 
-//                    String httpResponse = "HTTP/1.1 200 OK\r\n"
-//                            + "Content-Type: " + contentType + "\r\n"
-//                            + "Content-Length: " + pageContentUpdatePath.length() + "\r\n"
-////                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ. уже не нужно так как передаём отдельным полем в  json при отправке сообщения
-//                            + "\r\n"
-//                            + pageContentUpdatePath;
+                    String httpResponse = "HTTP/1.1 200 OK\r\n"
+                            + "Content-Type: " + contentType + "\r\n"
+                            + "Content-Length: " + pageContentUpdatePath.length() + "\r\n"
+//                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ. уже не нужно так как передаём отдельным полем в  json при отправке сообщения
+                            + "\r\n"
+                            + pageContentUpdatePath;
 
                     // Отправляем текстовое сообщение
 //                    UtilsLayer.sendTextMessage(session, requestId, httpResponse);
