@@ -27,6 +27,7 @@ public class BusinessLogicLayer {
                     // Это запрос к HTML-странице
                     String pageContentUpdatePath = (String) pageContent;
                     pageContentUpdatePath = modifyHtmlPaths(pageContentUpdatePath, contentType); // Модифицируем пути
+                    // Устанавливаем заголовки HTTP
 
                     String httpResponse = "HTTP/1.1 200 OK\r\n"
                             + "Content-Type: " + contentType + "\r\n"
@@ -97,7 +98,8 @@ public class BusinessLogicLayer {
         boolean isJs = contentType.contains("javascript");
 
         // Регулярные выражения для поиска путей
-        String htmlRegex = "(href|src|background-image)\\s*=\\s*[\"']([^\"']+)[\"']";
+//        String htmlRegex = "(href|src|background-image)\\s*=\\s*[\"']([^\"']+)[\"']";
+        String htmlRegex = "(href|src|background-image|action)\\s*=\\s*[\"']([^\"']+)[\"']";
         String cssRegex = "url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)";
         String jsRegex = "['\"](/[^'\"]+)['\"]";
 

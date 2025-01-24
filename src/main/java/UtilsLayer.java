@@ -51,13 +51,15 @@ public class UtilsLayer {
 
 
 //метод получение данных из потока соединения
-    public static Object fetchResourceFromLocalServer(String urlString, String contentType) {
+    public static Object fetchResourceFromLocalServer(String urlString, String contentType_) {
         try {
             URL url = new URL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod("GET");
 
-            String contentType_ = connection.getContentType(); // Получаем тип контента не нужно так передаётся в аргументах, полученных напрямую с прокси по типу запроса
+            String contentType = connection.getContentType(); // Получаем тип контента
+
+            //contentType_ в то время как переданный контент тайп чисто и пути запроса берётся
 
             UtilsLayer.logClient( "сравним contentType_ = "+contentType_,true);
             UtilsLayer.logClient("сравним contentType = "+contentType, true);
