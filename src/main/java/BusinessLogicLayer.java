@@ -137,8 +137,11 @@ public class BusinessLogicLayer {
         while (matcher.find()) {
             String path;
             if ("html".equals(type)) {
-                // Для HTML извлекаем путь из атрибутов href, src и background-image
+                // Для HTML извлекаем путь из атрибутов href, src, background-image и action
                 path = matcher.group(2);
+            } else if ("js-var".equals(type)) {
+                // Для JS-переменных извлекаем путь из группы 3
+                path = matcher.group(3);
             } else {
                 // Для CSS и JS извлекаем путь из группы 1
                 path = matcher.group(1);
@@ -156,6 +159,8 @@ public class BusinessLogicLayer {
                     matcher.appendReplacement(modifiedContent, "url('" + newPath + "')");
                 } else if ("js".equals(type)) {
                     matcher.appendReplacement(modifiedContent, "'" + newPath + "'");
+                } else if ("js-var".equals(type)) {
+                    matcher.appendReplacement(modifiedContent, matcher.group(1) + " " + matcher.group(2) + " = \"" + newPath + "\";");
                 }
             } else {
                 // Оставляем путь без изменений
