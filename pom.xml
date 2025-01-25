@@ -32,7 +32,8 @@
             <configuration>
                 <archive>
                     <manifest>
-                        <mainClass>TestClient</mainClass>
+<!--                        <mainClass>TestClient</mainClass>-->
+                        <mainClass>WebSocketLayer</mainClass>
                     </manifest>
                 </archive>
                 <descriptorRefs>

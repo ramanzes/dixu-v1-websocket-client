@@ -50,55 +50,113 @@ public class UtilsLayer {
     }
 
 
-//метод получение данных из потока соединения
-    public static Object fetchResourceFromLocalServer(String urlString, String contentType_) {
-        try {
-            URL url = new URL(urlString);
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestMethod("GET");
+//метод получение данных из потока соединения с локальным сервером
+public static Object fetchResourceFromLocalServer(String urlString, String contentType_, String method, String body) {
+    try {
+        URL url = new URL(urlString);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setRequestMethod(method);
 
-            String contentType = connection.getContentType(); // Получаем тип контента
-
-            //contentType_ в то время как переданный контент тайп чисто и пути запроса берётся
-
-            UtilsLayer.logClient( "сравним contentType_ = "+contentType_,true);
-            UtilsLayer.logClient("сравним contentType = "+contentType, true);
-
-            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
-                // Текстовые данные (HTML, CSS, JS)
-
-                StringBuilder content = new StringBuilder();
-                try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
-                    String inputLine;
-                    while ((inputLine = in.readLine()) != null) {
-                        content.append(inputLine).append("\n");
-                    }
-                }
-                UtilsLayer.logClient("текстовые данные",true);
-                return content.toString();
-            } else if (contentType != null) {
-                // Бинарные данные (изображения, шрифты и т.д.)
-                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                try (InputStream inputStream = connection.getInputStream()) {
-                    byte[] buffer = new byte[BUFFER_SIZE];
-                    int bytesRead;
-                    while ((bytesRead = inputStream.read(buffer)) != -1) {
-                        outputStream.write(buffer, 0, bytesRead);
-                    }
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    return new byte[0]; // Возвращаем пустой массив в случае ошибки
-                }
-                UtilsLayer.logClient("бинарные данные");
-                return outputStream.toByteArray();
-            }
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            return null;
+        // Устанавливаем заголовки
+        connection.setRequestProperty("Accept", contentType_);
+        if ("POST".equalsIgnoreCase(method)) {
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            connection.setDoOutput(true); // Разрешаем отправку тела
         }
+
+        // Если это POST-запрос, отправляем тело
+        if ("POST".equalsIgnoreCase(method) && body != null) {
+            try (OutputStream os = connection.getOutputStream()) {
+                byte[] input = body.getBytes(StandardCharsets.UTF_8);
+                os.write(input, 0, input.length);
+            }
+        }
+
+        // Получаем тип контента
+        String contentType = connection.getContentType();
+
+        UtilsLayer.logClient("сравним contentType_ = " + contentType_, true);
+        UtilsLayer.logClient("сравним contentType = " + contentType, true);
+
+        if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
+            // Текстовые данные (HTML, CSS, JS)
+            StringBuilder content = new StringBuilder();
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                String inputLine;
+                while ((inputLine = in.readLine()) != null) {
+                    content.append(inputLine).append("\n");
+                }
+            }
+            UtilsLayer.logClient("текстовые данные", true);
+            return content.toString();
+        } else if (contentType != null) {
+            // Бинарные данные (изображения, шрифты и т.д.)
+            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+            try (InputStream inputStream = connection.getInputStream()) {
+                byte[] buffer = new byte[BUFFER_SIZE];
+                int bytesRead;
+                while ((bytesRead = inputStream.read(buffer)) != -1) {
+                    outputStream.write(buffer, 0, bytesRead);
+                }
+            }
+            UtilsLayer.logClient("бинарные данные", true);
+            return outputStream.toByteArray();
+        }
+    } catch (Exception e) {
+        e.printStackTrace();
         return null;
     }
+    return null;
+}
+
+//    public static Object fetchResourceFromLocalServer(String urlString, String contentType_) {
+//        try {
+//            URL url = new URL(urlString);
+//            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+//            connection.setRequestMethod("GET");
+//
+//            String contentType = connection.getContentType(); // Получаем тип контента
+//
+//            //contentType_ в то время как переданный контент тайп чисто и пути запроса берётся
+//
+//            UtilsLayer.logClient( "сравним contentType_ = "+contentType_,true);
+//            UtilsLayer.logClient("сравним contentType = "+contentType, true);
+//
+//            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
+//                // Текстовые данные (HTML, CSS, JS)
+//
+//                StringBuilder content = new StringBuilder();
+//                try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+//                    String inputLine;
+//                    while ((inputLine = in.readLine()) != null) {
+//                        content.append(inputLine).append("\n");
+//                    }
+//                }
+//                UtilsLayer.logClient("текстовые данные",true);
+//                return content.toString();
+//            } else if (contentType != null) {
+//                // Бинарные данные (изображения, шрифты и т.д.)
+//                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+//                try (InputStream inputStream = connection.getInputStream()) {
+//                    byte[] buffer = new byte[BUFFER_SIZE];
+//                    int bytesRead;
+//                    while ((bytesRead = inputStream.read(buffer)) != -1) {
+//                        outputStream.write(buffer, 0, bytesRead);
+//                    }
+//                } catch (Exception e) {
+//                    e.printStackTrace();
+//                    return new byte[0]; // Возвращаем пустой массив в случае ошибки
+//                }
+//                UtilsLayer.logClient("бинарные данные");
+//                return outputStream.toByteArray();
+//            }
+//
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//            return null;
+//        }
+//        return null;
+//    }
 
     public static String getContentType(String resourcePath) {
         if (resourcePath.equals("")) {

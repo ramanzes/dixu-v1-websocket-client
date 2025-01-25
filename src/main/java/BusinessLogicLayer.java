@@ -9,30 +9,51 @@ public class BusinessLogicLayer {
         UtilsLayer.logClient("Connected to server.");
     }
     public void onMessage(String message, Session session) {
-        UtilsLayer.logClient("Received message: " + message);
+        UtilsLayer.logClient("Received message: " + message,true);
 
-        if (message.startsWith("GET")) {
+        if (message.startsWith("GET") || message.startsWith("POST")) {
             // Извлекаем requestId из заголовков
             String requestId = extractRequestId(message);
-            UtilsLayer.logClient("requestId = " + requestId);
+            UtilsLayer.logClient("requestId = " + requestId,true);
 
+            // Извлекаем метод (GET или POST)
+            String method = message.split(" ")[0];
+            UtilsLayer.logClient("method = " + method, true);
+
+            // Извлекаем путь и query parameters
             String resourcePath = message.split(" ")[1];
-            UtilsLayer.logClient("resourcePath = " + resourcePath);
-            String contentType = UtilsLayer.getContentType(resourcePath);
-            UtilsLayer.logClient("contentType = " + contentType);
+            UtilsLayer.logClient("resourcePath = " + resourcePath, true);
 
-            Object pageContent = UtilsLayer.fetchResourceFromLocalServer("http://localhost:80" + resourcePath, contentType);
+            // Получаем тип контента
+            String contentType = UtilsLayer.getContentType(resourcePath);
+            UtilsLayer.logClient("contentType = " + contentType, true);
+
+
+            // Формируем URL для локального сервера
+            String localServerUrl = "http://localhost:" + WebSocketLayer.LOCALWEBPORT + resourcePath;
+
+            // Получаем данные с локального сервера
+            Object pageContent;
+            if ("POST".equalsIgnoreCase(method)) {
+                // Для POST-запросов извлекаем тело
+                String[] parts = message.split("\r\n\r\n", 2);
+                String body = (parts.length > 1) ? parts[1] : "";
+                pageContent = UtilsLayer.fetchResourceFromLocalServer(localServerUrl, contentType, method, body);
+            } else {
+                // Для GET-запросов тело отсутствует
+                pageContent = UtilsLayer.fetchResourceFromLocalServer(localServerUrl, contentType, method, null);
+            }
+
             try {
                 if (isHtmlPageRequest(resourcePath)) {
                     // Это запрос к HTML-странице
                     String pageContentUpdatePath = (String) pageContent;
                     pageContentUpdatePath = modifyHtmlPaths(pageContentUpdatePath, contentType); // Модифицируем пути
-                    // Устанавливаем заголовки HTTP
 
+                    // Устанавливаем заголовки HTTP
                     String httpResponse = "HTTP/1.1 200 OK\r\n"
                             + "Content-Type: " + contentType + "\r\n"
                             + "Content-Length: " + pageContentUpdatePath.length() + "\r\n"
-//                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ. уже не нужно так как передаём отдельным полем в  json при отправке сообщения
                             + "\r\n"
                             + pageContentUpdatePath;
 
@@ -41,26 +62,64 @@ public class BusinessLogicLayer {
                 } else if (pageContent instanceof byte[]) {
                     // Бинарные данные (изображения, шрифты и т.д.)
                     byte[] data = (byte[]) pageContent;
-//                    String httpResponse = "HTTP/1.1 200 OK\r\n"               // для бинарных данных html заголовки не нужны
-//                            + "Content-Type: " + contentType + "\r\n"
-//                            + "Content-Length: " + data.length + "\r\n"
-//                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ
-//                            + "\r\n";
-//                    UtilsLayer.logClient(contentType);
-//                    // Объединяем заголовки и данные в один бинарный поток
                     ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-//                    outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
                     outputStream.write(data); // Данные
 
-                    UtilsLayer.logClient("Отправка бинарных данных: " + outputStream.toByteArray().length + " байт");
+                    UtilsLayer.logClient("Отправка бинарных данных: " + outputStream.toByteArray().length + " байт", true);
                     // Отправляем как одно бинарное сообщение
-                    UtilsLayer.sendBinaryMessage(session, requestId,outputStream.toByteArray());
+                    UtilsLayer.sendBinaryMessage(session, requestId, outputStream.toByteArray());
                 }
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
     }
+
+
+
+
+//
+//            //получение данных с локольного сервера. тот контент который мы собираемся отправлять на прокси
+//            Object pageContent = UtilsLayer.fetchResourceFromLocalServer("http://localhost:"+WebSocketLayer.LOCALWEBPORT + resourcePath, contentType);
+//            try {
+//                if (isHtmlPageRequest(resourcePath)) {
+//                    // Это запрос к HTML-странице
+//                    String pageContentUpdatePath = (String) pageContent;
+//                    pageContentUpdatePath = modifyHtmlPaths(pageContentUpdatePath, contentType); // Модифицируем пути
+//                    // Устанавливаем заголовки HTTP
+//
+//                    String httpResponse = "HTTP/1.1 200 OK\r\n"
+//                            + "Content-Type: " + contentType + "\r\n"
+//                            + "Content-Length: " + pageContentUpdatePath.length() + "\r\n"
+////                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ. уже не нужно так как передаём отдельным полем в  json при отправке сообщения
+//                            + "\r\n"
+//                            + pageContentUpdatePath;
+//
+//                    // Отправляем текстовое сообщение
+//                    UtilsLayer.sendTextMessage(session, requestId, httpResponse);
+//                } else if (pageContent instanceof byte[]) {
+//                    // Бинарные данные (изображения, шрифты и т.д.)
+//                    byte[] data = (byte[]) pageContent;
+////                    String httpResponse = "HTTP/1.1 200 OK\r\n"               // для бинарных данных html заголовки не нужны
+////                            + "Content-Type: " + contentType + "\r\n"
+////                            + "Content-Length: " + data.length + "\r\n"
+////                            + "X-Request-Id: " + requestId + "\r\n" // Включаем requestId в ответ
+////                            + "\r\n";
+////                    UtilsLayer.logClient(contentType);
+////                    // Объединяем заголовки и данные в один бинарный поток
+//                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+////                    outputStream.write(httpResponse.getBytes(StandardCharsets.UTF_8)); // Заголовки
+//                    outputStream.write(data); // Данные
+//
+//                    UtilsLayer.logClient("Отправка бинарных данных: " + outputStream.toByteArray().length + " байт");
+//                    // Отправляем как одно бинарное сообщение
+//                    UtilsLayer.sendBinaryMessage(session, requestId,outputStream.toByteArray());
+//                }
+//            } catch (Exception e) {
+//                e.printStackTrace();
+//            }
+//        }
+//    }
 
     // Метод для извлечения requestId из заголовков
     private String extractRequestId(String message) {
