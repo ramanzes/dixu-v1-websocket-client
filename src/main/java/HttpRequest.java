@@ -1,3 +1,5 @@
+import org.jetbrains.annotations.NotNull;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -13,6 +15,21 @@ public class HttpRequest {
         }
         return null;
     }
+
+    /**
+     * Проверяет, является ли запрос запросом к HTML-странице.
+     */
+    protected boolean isHtmlPageRequest(@NotNull String resourcePath) {
+        // Если путь заканчивается на "/" или на ".html", это запрос к HTML-странице
+        if (resourcePath.isEmpty() || resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm") || resourcePath.endsWith(".js") || resourcePath.endsWith(".css") || !resourcePath.contains("."))
+        {
+            UtilsLayer.logClient("ресурс определён как html", true);
+            return true;
+        }
+        UtilsLayer.logClient("ресурс НЕ определён как html", true);
+        return false;
+    }
+
 
     public static String getContentType(String resourcePath) {
         if (resourcePath.equals("")) {

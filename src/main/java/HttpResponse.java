@@ -124,6 +124,95 @@ import java.util.Map;
         public String getBody() {
             return body;
         }
+
+
+        /**
+         * Модифицирует пути в HTML, CSS и JS контенте, добавляя префикс "/p/{deviceid}/" к ссылкам.
+         */
+        protected String modifyHtmlPaths(String content, String contentType) {
+            // Определяем, какой тип контента обрабатываем
+            boolean isHtml = contentType.startsWith("text/html");
+            boolean isCss = contentType.startsWith("text/css");
+            boolean isJs = contentType.contains("javascript");
+
+
+            // Регулярные выражения для поиска путей
+//        String htmlRegex = "(href|src|background-image)\\s*=\\s*[\"']([^\"']+)[\"']";
+            String htmlRegex = "(href|src|background-image|action)\\s*=\\s*[\"']([^\"']+)[\"']";
+            String cssRegex = "url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)";
+            String jsRegex = "['\"](/[^'\"]+)['\"]";
+            String jsVarRegex = "(const|let|var)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*=\\s*[\"'](/[^\"']+)[\"'];";
+
+            // Если тип контента не поддерживается, возвращаем контент без изменений
+            if (!isHtml && !isCss && !isJs) {
+                UtilsLayer.logClient("неизвестный тип контента");
+                return content;
+            }
+
+            // Если это HTML, обрабатываем его как HTML, CSS и JS
+            if (isHtml) {
+                content = applyRegex(content, htmlRegex, "html");
+                content = applyRegex(content, cssRegex, "css");
+                content = applyRegex(content, jsVarRegex, "js-var");
+//            content = applyRegex(content, jsRegex, "js");
+            } else if (isCss) {
+                // Если это CSS, обрабатываем только CSS
+                content = applyRegex(content, cssRegex, "css");
+            } else if (isJs) {
+                // Если это JS, обрабатываем только JS
+                content = applyRegex(content, jsRegex, "js");
+            }
+
+            return content;
+        }
+
+        private String applyRegex(String content, String regex, String type) {
+            java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(regex);
+            java.util.regex.Matcher matcher = pattern.matcher(content);
+
+            StringBuffer modifiedContent = new StringBuffer();
+
+            while (matcher.find()) {
+                String path;
+                if ("html".equals(type)) {
+                    // Для HTML извлекаем путь из атрибутов href, src, background-image и action
+                    path = matcher.group(2);
+                } else if ("js-var".equals(type)) {
+                    // Для JS-переменных извлекаем путь из группы 3
+                    path = matcher.group(3);
+                } else {
+                    // Для CSS и JS извлекаем путь из группы 1
+                    path = matcher.group(1);
+                }
+
+                // Если путь начинается с "/" и не является абсолютным URL
+                if (path.startsWith("/") && !path.startsWith("http://") && !path.startsWith("https://") && !path.startsWith("//")) {
+                    // Добавляем префикс
+                    String newPath = "/p/" +  WebSocketLayer.DEVICEID + path;
+
+                    // Заменяем старое значение на новое
+                    if ("html".equals(type)) {
+                        matcher.appendReplacement(modifiedContent, matcher.group(1) + "=\"" + newPath + "\"");
+                    } else if ("css".equals(type)) {
+                        matcher.appendReplacement(modifiedContent, "url('" + newPath + "')");
+                    } else if ("js".equals(type)) {
+                        matcher.appendReplacement(modifiedContent, "'" + newPath + "'");
+                    } else if ("js-var".equals(type)) {
+                        matcher.appendReplacement(modifiedContent, matcher.group(1) + " " + matcher.group(2) + " = \"" + newPath + "\";");
+                    }
+                } else {
+                    // Оставляем путь без изменений
+                    matcher.appendReplacement(modifiedContent, matcher.group(0));
+                }
+            }
+
+            // Добавляем оставшуюся часть строки
+            matcher.appendTail(modifiedContent);
+
+            return modifiedContent.toString();
+        }
+
+
     }
 
 
