@@ -4,7 +4,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class HttpRequest {
-    private final Map<String, String> cookiesMap = new HashMap<>(); // Хранилище для кук
+//    private final Map<String, String> cookiesMap = new HashMap<>(); // Хранилище для кук
+    private Map<String, Map<String, String>> requestCookiesMap = new HashMap<>();
 
     // Метод для извлечения requestId из заголовков
     protected static String extractRequestId(String message) {
@@ -137,7 +138,10 @@ public class HttpRequest {
     }
 
 
-    protected void saveCookies(String cookie) {
+    protected void saveCookies(String requestId, String cookie) {
+        // Получаем хранилище кук для запроса
+        Map<String, String> cookiesMap = requestCookiesMap.computeIfAbsent(requestId, k -> new HashMap<>());
+
         // Сохраняем куки в хранилище
         String[] cookieParts = cookie.split(";");
         for (String part : cookieParts) {
@@ -148,13 +152,18 @@ public class HttpRequest {
         }
     }
 
-    protected String getCookiesForRequest(String resourcePath) {
+    protected String getCookiesForRequest(String requestId) {
+        // Получаем хранилище кук для запроса
+        Map<String, String> cookiesMap = requestCookiesMap.get(requestId);
+        if (cookiesMap == null || cookiesMap.isEmpty()) {
+            return null;
+        }
+
         // Формируем строку кук для запроса
         StringBuilder cookiesBuilder = new StringBuilder();
         for (Map.Entry<String, String> entry : cookiesMap.entrySet()) {
             cookiesBuilder.append(entry.getKey()).append("=").append(entry.getValue()).append("; ");
         }
-        return cookiesBuilder.length() > 0 ? cookiesBuilder.toString() : null;
+        return cookiesBuilder.toString();
     }
-
 }

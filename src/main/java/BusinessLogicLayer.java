@@ -12,7 +12,7 @@ import java.util.Map;
 public class BusinessLogicLayer {
 
     private HttpResponse httpResponse;
-    private HttpRequest httpRequest;
+    private HttpRequest httpRequest=new HttpRequest();
 
     //с прокси сервера все запросы приходят сюда
     public void onOpen(Session session) {
@@ -43,17 +43,20 @@ public class BusinessLogicLayer {
             // Формируем URL для локального сервера
             String localServerUrl = "http://localhost:" + WebSocketLayer.LOCALWEBPORT + resourcePath;
 
+            UtilsLayer.logClient("localServerUrl = " + localServerUrl, true);
             // Извлекаем куки из хранилища
-            String cookies = httpRequest.getCookiesForRequest(resourcePath);
+            String cookies = httpRequest.getCookiesForRequest(requestId);
 
+            UtilsLayer.logClient("cookies = " + cookies, true);
             // Формируем запрос с куками
             String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
                     + "Host: localhost\r\n"
                     + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
                     + "\r\n";
 
+           UtilsLayer.logClient("requestWithCookies:" + requestWithCookies);
             // Получаем данные с локального сервера
-           httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies);
+           httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies,requestId);
 
             // Обрабатываем ответ от Django
             if (httpResponse != null) {
@@ -92,12 +95,14 @@ public class BusinessLogicLayer {
 
 
     //метод отправляет запрос на локальный web сервер и возвращает ответ с него
-    public static HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies) {
+//    protected static HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies)
+    protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies, String requestId){
         try {
             URL url = new URL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod(method);
 
+            UtilsLayer.logClient("connection"+connection.toString(),true);
             // Устанавливаем заголовки
             String[] headers = requestWithCookies.split("\r\n");
             for (String header : headers) {
@@ -132,6 +137,14 @@ public class BusinessLogicLayer {
                     UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
                 }
             }
+
+            // Сохраняем куки из ответа
+            if (responseHeaders.containsKey("Set-Cookie")) {
+                String setCookieHeader = responseHeaders.get("Set-Cookie");
+                httpRequest.saveCookies(requestId, setCookieHeader); // Сохраняем куки для запроса
+                UtilsLayer.logClient("Set-Cookie from Django: " + setCookieHeader, true);
+            }
+
 
             // Получаем тип контента
             String contentType = connection.getContentType();
