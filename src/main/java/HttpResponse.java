@@ -33,6 +33,15 @@ import java.util.Map;
                 int length = message.length();
                 int offset = 0;
 
+                String[] headers = message.split("\r\n");
+                for (String header : headers) {
+                    if (header.contains(":")) {
+                        String[] keyValue = header.split(":", 2);
+                        UtilsLayer.logClient("!!!заголовки на отправку на прокси"+keyValue[0].trim()+keyValue[1].trim(),true);
+                    }
+                }
+
+
                 while (offset < length) {
                     int chunkSize = Math.min(UtilsLayer.BUFFER_SIZE, length - offset);
 
