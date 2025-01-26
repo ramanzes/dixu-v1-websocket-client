@@ -8,8 +8,8 @@ import java.util.concurrent.CountDownLatch;
 public class WebSocketLayer {
     private static final CountDownLatch latch = new CountDownLatch(1);
     protected static final String DEVICEID = "device-123";
-//    private static final String IPWS = "172.16.42.2";
-    private static final String IPWS = "37.46.18.158";
+    private static final String IPWS = "172.16.42.2";
+//    private static final String IPWS = "37.46.18.158";
     private static final String PORTWS = "8080";
 
     protected static final String LOCALWEBPORT ="80";

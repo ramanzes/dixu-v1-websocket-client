@@ -9,8 +9,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Base64;
-import java.util.UUID;
+import java.util.*;
 
 public class UtilsLayer {
     //при отправке текстовых в json возникает ошибка если буфер будет 8192. а для бинарных ошибка на стороне сервера. поэтому 4096
@@ -50,64 +49,158 @@ public class UtilsLayer {
     }
 
 
-//метод получение данных из потока соединения с локальным сервером
-public static Object fetchResourceFromLocalServer(String urlString, String contentType_, String method, String body) {
-    try {
-        URL url = new URL(urlString);
-        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-        connection.setRequestMethod(method);
+    // Метод для получения данных из потока соединения с локальным сервером
+    public static Object fetchResourceFromLocalServer(RequestDataService requestDataService, String urlString, String contentType_, String method, String body, String cookies) {
+        try {
+            URL url = new URL(urlString);
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod(method);
 
-        // Устанавливаем заголовки
-        connection.setRequestProperty("Accept", contentType_);
-        if ("POST".equalsIgnoreCase(method)) {
-            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-            connection.setDoOutput(true); // Разрешаем отправку тела
-        }
-
-        // Если это POST-запрос, отправляем тело
-        if ("POST".equalsIgnoreCase(method) && body != null) {
-            try (OutputStream os = connection.getOutputStream()) {
-                byte[] input = body.getBytes(StandardCharsets.UTF_8);
-                os.write(input, 0, input.length);
+            // Устанавливаем заголовки
+            connection.setRequestProperty("Accept", contentType_);
+            if (cookies != null) {
+                connection.setRequestProperty("Cookie", cookies); // Передаем куки
             }
-        }
 
-        // Получаем тип контента
-        String contentType = connection.getContentType();
+            if ("POST".equalsIgnoreCase(method)) {
+                connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+                connection.setDoOutput(true); // Разрешаем отправку тела
+            }
 
-        UtilsLayer.logClient("сравним contentType_ = " + contentType_, true);
-        UtilsLayer.logClient("сравним contentType = " + contentType, true);
-
-        if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
-            // Текстовые данные (HTML, CSS, JS)
-            StringBuilder content = new StringBuilder();
-            try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
-                String inputLine;
-                while ((inputLine = in.readLine()) != null) {
-                    content.append(inputLine).append("\n");
+            // Если это POST-запрос, отправляем тело
+            if ("POST".equalsIgnoreCase(method) && body != null) {
+                try (OutputStream os = connection.getOutputStream()) {
+                    byte[] input = body.getBytes(StandardCharsets.UTF_8);
+                    os.write(input, 0, input.length);
                 }
             }
-            UtilsLayer.logClient("текстовые данные", true);
-            return content.toString();
-        } else if (contentType != null) {
-            // Бинарные данные (изображения, шрифты и т.д.)
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            try (InputStream inputStream = connection.getInputStream()) {
-                byte[] buffer = new byte[BUFFER_SIZE];
-                int bytesRead;
-                while ((bytesRead = inputStream.read(buffer)) != -1) {
-                    outputStream.write(buffer, 0, bytesRead);
+
+            // Получаем заголовки ответа
+            Map<String, String> responseHeaders = new HashMap<>();
+            for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
+                if (entry.getKey() != null) {
+                    responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
                 }
             }
-            UtilsLayer.logClient("бинарные данные", true);
-            return outputStream.toByteArray();
+
+            // Сохраняем куки из ответа
+            if (responseHeaders.containsKey("Set-Cookie")) {
+                String setCookieHeader = responseHeaders.get("Set-Cookie");
+                requestDataService.saveCookies(setCookieHeader); // Сохраняем куки
+                UtilsLayer.logClient("Set-Cookie from Django: " + setCookieHeader, true);
+            }
+
+            // Получаем тип контента
+            String contentType = connection.getContentType();
+
+            UtilsLayer.logClient("сравним contentType_ = " + contentType_, true);
+            UtilsLayer.logClient("сравним contentType = " + contentType, true);
+
+            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
+                // Текстовые данные (HTML, CSS, JS)
+                StringBuilder content = new StringBuilder();
+                try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                    String inputLine;
+                    while ((inputLine = in.readLine()) != null) {
+                        content.append(inputLine).append("\n");
+                    }
+                }
+                UtilsLayer.logClient("текстовые данные", true);
+                return content.toString();
+            } else if (contentType != null) {
+                // Бинарные данные (изображения, шрифты и т.д.)
+                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                try (InputStream inputStream = connection.getInputStream()) {
+                    byte[] buffer = new byte[BUFFER_SIZE];
+                    int bytesRead;
+                    while ((bytesRead = inputStream.read(buffer)) != -1) {
+                        outputStream.write(buffer, 0, bytesRead);
+                    }
+                }
+                UtilsLayer.logClient("бинарные данные", true);
+                return outputStream.toByteArray();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
         }
-    } catch (Exception e) {
-        e.printStackTrace();
         return null;
     }
-    return null;
-}
+
+
+////метод получение данных из потока соединения с локальным сервером
+//public static Object fetchResourceFromLocalServer(String urlString, String contentType_, String method, String body) {
+//    try {
+//        URL url = new URL(urlString);
+//        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+//        connection.setRequestMethod(method);
+//
+//
+//
+//        // Устанавливаем заголовки
+//        connection.setRequestProperty("Accept", contentType_);
+//        if ("POST".equalsIgnoreCase(method)) {
+//            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+//            connection.setDoOutput(true); // Разрешаем отправку тела
+//        }
+//
+//
+//
+//
+////        String cookies = extractHeaderValue(message, "Cookie");
+////        if (cookies != null) {
+////            // Передаем cookies в запросе на локальный сервер
+////            connection.setRequestProperty("Cookie", cookies);
+////        }
+////
+//
+//
+//
+//
+//        // Если это POST-запрос, отправляем тело
+//        if ("POST".equalsIgnoreCase(method) && body != null) {
+//            try (OutputStream os = connection.getOutputStream()) {
+//                byte[] input = body.getBytes(StandardCharsets.UTF_8);
+//                os.write(input, 0, input.length);
+//            }
+//        }
+//
+//        // Получаем тип контента
+//        String contentType = connection.getContentType();
+//
+//        UtilsLayer.logClient("сравним contentType_ = " + contentType_, true);
+//        UtilsLayer.logClient("сравним contentType = " + contentType, true);
+//
+//        if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
+//            // Текстовые данные (HTML, CSS, JS)
+//            StringBuilder content = new StringBuilder();
+//            try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+//                String inputLine;
+//                while ((inputLine = in.readLine()) != null) {
+//                    content.append(inputLine).append("\n");
+//                }
+//            }
+//            UtilsLayer.logClient("текстовые данные", true);
+//            return content.toString();
+//        } else if (contentType != null) {
+//            // Бинарные данные (изображения, шрифты и т.д.)
+//            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+//            try (InputStream inputStream = connection.getInputStream()) {
+//                byte[] buffer = new byte[BUFFER_SIZE];
+//                int bytesRead;
+//                while ((bytesRead = inputStream.read(buffer)) != -1) {
+//                    outputStream.write(buffer, 0, bytesRead);
+//                }
+//            }
+//            UtilsLayer.logClient("бинарные данные", true);
+//            return outputStream.toByteArray();
+//        }
+//    } catch (Exception e) {
+//        e.printStackTrace();
+//        return null;
+//    }
+//    return null;
+//}
 
 //    public static Object fetchResourceFromLocalServer(String urlString, String contentType_) {
 //        try {
