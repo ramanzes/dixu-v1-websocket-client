@@ -1,7 +1,7 @@
 import java.util.HashMap;
 import java.util.Map;
 
-public class RequestDataService {
+public class HttpRequest {
     private final Map<String, String> cookiesMap = new HashMap<>(); // Хранилище для кук
 
     // Метод для извлечения requestId из заголовков

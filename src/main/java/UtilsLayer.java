@@ -48,18 +48,19 @@ public class UtilsLayer {
         }
     }
 
-
-    // Метод для получения данных из потока соединения с локальным сервером
-    public static Object fetchResourceFromLocalServer(RequestDataService requestDataService, String urlString, String contentType_, String method, String body, String cookies) {
+    public static HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies) {
         try {
             URL url = new URL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod(method);
 
             // Устанавливаем заголовки
-            connection.setRequestProperty("Accept", contentType_);
-            if (cookies != null) {
-                connection.setRequestProperty("Cookie", cookies); // Передаем куки
+            String[] headers = requestWithCookies.split("\r\n");
+            for (String header : headers) {
+                if (header.contains(":")) {
+                    String[] keyValue = header.split(":", 2);
+                    connection.setRequestProperty(keyValue[0].trim(), keyValue[1].trim());
+                }
             }
 
             if ("POST".equalsIgnoreCase(method)) {
@@ -68,47 +69,41 @@ public class UtilsLayer {
             }
 
             // Если это POST-запрос, отправляем тело
-            if ("POST".equalsIgnoreCase(method) && body != null) {
+            if ("POST".equalsIgnoreCase(method) && requestWithCookies.contains("\r\n\r\n")) {
+                String body = requestWithCookies.split("\r\n\r\n")[1];
                 try (OutputStream os = connection.getOutputStream()) {
                     byte[] input = body.getBytes(StandardCharsets.UTF_8);
                     os.write(input, 0, input.length);
                 }
             }
 
+            // Получаем статус-код
+            int statusCode = connection.getResponseCode();
+
             // Получаем заголовки ответа
             Map<String, String> responseHeaders = new HashMap<>();
             for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
                 if (entry.getKey() != null) {
                     responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
-                    UtilsLayer.logClient("responseHeaders=["+entry.getKey()+"]:{"+entry.getValue()+"}");
+                    UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
                 }
-            }
-
-            // Сохраняем куки из ответа
-            if (responseHeaders.containsKey("Set-Cookie")) {
-                String setCookieHeader = responseHeaders.get("Set-Cookie");
-                requestDataService.saveCookies(setCookieHeader); // Сохраняем куки
-                UtilsLayer.logClient("Set-Cookie from Local Webserver: " + setCookieHeader);
             }
 
             // Получаем тип контента
             String contentType = connection.getContentType();
 
-            UtilsLayer.logClient("сравним contentType_ = " + contentType_, true);
-            UtilsLayer.logClient("сравним contentType = " + contentType, true);
-
+            // Обрабатываем ответ в зависимости от типа контента
             if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
                 // Текстовые данные (HTML, CSS, JS)
-                StringBuilder content = new StringBuilder();
+                StringBuilder bodyBuilder = new StringBuilder();
                 try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
                     String inputLine;
                     while ((inputLine = in.readLine()) != null) {
-                        content.append(inputLine).append("\n");
+                        bodyBuilder.append(inputLine).append("\n");
                     }
                 }
-                UtilsLayer.logClient("текстовые данные", true);
-                return content.toString();
-            } else if (contentType != null) {
+                return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
+            } else {
                 // Бинарные данные (изображения, шрифты и т.д.)
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                 try (InputStream inputStream = connection.getInputStream()) {
@@ -118,16 +113,94 @@ public class UtilsLayer {
                         outputStream.write(buffer, 0, bytesRead);
                     }
                 }
-                UtilsLayer.logClient("бинарные данные", true);
-                return outputStream.toByteArray();
+                return new HttpResponse(statusCode, responseHeaders, new String(outputStream.toByteArray(), StandardCharsets.UTF_8));
             }
         } catch (Exception e) {
             e.printStackTrace();
             return null;
         }
-        return null;
     }
 
+
+//    // Метод для получения данных из потока соединения с локальным сервером
+//    public static Object fetchResourceFromLocalServer(HttpRequest httpRequest, String urlString, String contentType_, String method, String body, String cookies) {
+//        try {
+//            URL url = new URL(urlString);
+//            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+//            connection.setRequestMethod(method);
+//
+//            // Устанавливаем заголовки
+//            connection.setRequestProperty("Accept", contentType_);
+//            if (cookies != null) {
+//                connection.setRequestProperty("Cookie", cookies); // Передаем куки
+//            }
+//
+//            if ("POST".equalsIgnoreCase(method)) {
+//                connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+//                connection.setDoOutput(true); // Разрешаем отправку тела
+//            }
+//
+//            // Если это POST-запрос, отправляем тело
+//            if ("POST".equalsIgnoreCase(method) && body != null) {
+//                try (OutputStream os = connection.getOutputStream()) {
+//                    byte[] input = body.getBytes(StandardCharsets.UTF_8);
+//                    os.write(input, 0, input.length);
+//                }
+//            }
+//
+//            // Получаем заголовки ответа
+//            Map<String, String> responseHeaders = new HashMap<>();
+//            for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
+//                if (entry.getKey() != null) {
+//                    responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+//                    UtilsLayer.logClient("responseHeaders=["+entry.getKey()+"]:{"+entry.getValue()+"}",true);
+//                }
+//            }
+//
+//            // Сохраняем куки из ответа
+//            if (responseHeaders.containsKey("Set-Cookie")) {
+//                String setCookieHeader = responseHeaders.get("Set-Cookie");
+//                httpRequest.saveCookies(setCookieHeader); // Сохраняем куки
+//                UtilsLayer.logClient("Set-Cookie from Local Webserver: " + setCookieHeader);
+//            }
+//
+//            // Получаем тип контента
+//            String contentType = connection.getContentType();
+//
+//            UtilsLayer.logClient("сравним contentType_ = " + contentType_, true);
+//            UtilsLayer.logClient("сравним contentType = " + contentType, true);
+//
+//            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
+//                // Текстовые данные (HTML, CSS, JS)
+//                StringBuilder content = new StringBuilder();
+//                try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+//                    String inputLine;
+//                    while ((inputLine = in.readLine()) != null) {
+//                        content.append(inputLine).append("\n");
+//                    }
+//                }
+//                UtilsLayer.logClient("текстовые данные", true);
+//                return content.toString();
+//            } else if (contentType != null) {
+//                // Бинарные данные (изображения, шрифты и т.д.)
+//                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+//                try (InputStream inputStream = connection.getInputStream()) {
+//                    byte[] buffer = new byte[BUFFER_SIZE];
+//                    int bytesRead;
+//                    while ((bytesRead = inputStream.read(buffer)) != -1) {
+//                        outputStream.write(buffer, 0, bytesRead);
+//                    }
+//                }
+//                UtilsLayer.logClient("бинарные данные", true);
+//                return outputStream.toByteArray();
+//            }
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//            return null;
+//        }
+//        return null;
+//    }
+//
 
 ////метод получение данных из потока соединения с локальным сервером
 //public static Object fetchResourceFromLocalServer(String urlString, String contentType_, String method, String body) {
@@ -385,12 +458,12 @@ public class UtilsLayer {
 
                 // Отправляем часть сообщения
                 session.getBasicRemote().sendText(jsonChunk);
-                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов");
+                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов",true);
 
                 offset += chunkSize;
             }
 
-            logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью");
+            logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью",true);
         } catch (Exception e) {
             logClient("Ошибка при отправке текстового сообщения для запроса [" + requestId + "]: " + e.getMessage());
             e.printStackTrace();
@@ -413,13 +486,10 @@ public class UtilsLayer {
     //Добавьте requestId в начало данных. первые байты содержат requestId (UUID), а остальные — данные
     public static void sendBinaryMessage(Session session, String requestId, byte[] data) {
         try {
-            logClient("Отправка бинарного сообщения для запроса [" + requestId + "]");
-
             // Вычисление хэша отправляемых данных
             String dataHash = calculateHash(data);
 //            logClient("Получены данные для запроса [" + requestId + "]: " + Base64.getEncoder().encodeToString(data));
-            logClient("Хэш данных для запроса [" + requestId + "]: " + dataHash);
-
+            logClient("Хэш данных для бинарного запроса [" + requestId + "]: " + dataHash,true);
 
             int length = data.length;
             int offset = 0;
@@ -443,12 +513,12 @@ public class UtilsLayer {
                 chunk.flip();
                 // Отправляем текущий фрагмент
                 session.getBasicRemote().sendBinary(chunk, isLast);
-                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт");
+                logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт",true);
 
                 offset += chunkSize;
             }
 
-            logClient("Бинарное сообщение для запроса [" + requestId + "] отправлено полностью");
+            logClient("Бинарное сообщение для запроса [" + requestId + "] отправлено полностью",true);
         } catch (Exception e) {
             e.printStackTrace();
         }
