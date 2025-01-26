@@ -170,7 +170,7 @@ public class BusinessLogicLayer {
                         outputStream.write(buffer, 0, bytesRead);
                     }
                 }
-                return new HttpResponse(statusCode, responseHeaders, outputStream);
+                return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
             }
         } catch (Exception e) {
             e.printStackTrace();

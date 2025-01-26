@@ -18,7 +18,7 @@ import java.util.Map;
     public  class HttpResponse {
         private final int statusCode;
         private final Map<String, String> headers;
-        private final Object body;
+        private final Object body; // Может быть String или byte[]
 
         public HttpResponse(int statusCode, Map<String, String> headers, Object body) {
             this.statusCode = statusCode;
