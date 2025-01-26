@@ -18,9 +18,9 @@ import java.util.Map;
     public  class HttpResponse {
         private final int statusCode;
         private final Map<String, String> headers;
-        private final String body;
+        private final Object body;
 
-        public HttpResponse(int statusCode, Map<String, String> headers, String body) {
+        public HttpResponse(int statusCode, Map<String, String> headers, Object body) {
             this.statusCode = statusCode;
             this.headers = headers;
             this.body = body;
@@ -121,7 +121,7 @@ import java.util.Map;
             return headers;
         }
 
-        public String getBody() {
+        public Object getBody() {
             return body;
         }
 

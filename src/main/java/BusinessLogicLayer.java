@@ -71,16 +71,17 @@ public class BusinessLogicLayer {
                         for (Map.Entry<String, String> header : httpResponse.getHeaders().entrySet()) {
                             responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
                         }
-
+                        //получаем тело ответа
+                        String body = (String) httpResponse.getBody();
                         // Добавляем тело ответа
-                        responseBuilder.append("\r\n").append(httpResponse.getBody());
+                        responseBuilder.append("\r\n").append(body);
                         // Текстовые данные (HTML, CSS, JS)
                         String pageContentUpdatePath = responseBuilder.toString();
                         pageContentUpdatePath =httpResponse.modifyHtmlPaths(pageContentUpdatePath, contentType); // Модифицируем пути
                         HttpResponse.sendTextMessage(session, requestId, pageContentUpdatePath);
                     } else {
                         // Бинарные данные (изображения, шрифты и т.д.)
-                        byte[] data = httpResponse.getBody().getBytes(StandardCharsets.UTF_8);
+                        byte[] data = (byte[]) httpResponse.getBody();
                         HttpResponse.sendBinaryMessage(session, requestId, data);
                     }
                 } catch (Exception e) {
@@ -169,7 +170,7 @@ public class BusinessLogicLayer {
                         outputStream.write(buffer, 0, bytesRead);
                     }
                 }
-                return new HttpResponse(statusCode, responseHeaders, new String(outputStream.toByteArray(), StandardCharsets.UTF_8));
+                return new HttpResponse(statusCode, responseHeaders, outputStream);
             }
         } catch (Exception e) {
             e.printStackTrace();
