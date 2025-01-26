@@ -14,6 +14,111 @@ public class HttpRequest {
         return null;
     }
 
+    public static String getContentType(String resourcePath) {
+        if (resourcePath.equals("")) {
+            UtilsLayer.logClient(resourcePath+" text");
+            return "text/html";
+    } else if (!resourcePath.contains(".")) { // Проверка на отсутствие расширения
+        UtilsLayer.logClient(resourcePath + " directory");
+        return "text/html"; // Возвращаем text/html для путей без расширения
+    } else
+        if (resourcePath.endsWith(".tmpl")) {
+            UtilsLayer.logClient(resourcePath+" text");
+            return "text/css";
+        } else if (resourcePath.endsWith(".html") || resourcePath.endsWith(".htm")) {
+            UtilsLayer.logClient(resourcePath+" text");
+            return "text/html";
+        } else if (resourcePath.endsWith(".css")) {
+            UtilsLayer.logClient(resourcePath+" text");
+            return "text/css";
+        } else if (resourcePath.endsWith(".js")) {
+            UtilsLayer.logClient(resourcePath+" js");
+            return "application/javascript";
+        } else if (resourcePath.endsWith(".png")) {
+
+            UtilsLayer.logClient(resourcePath+" png");
+            return "image/png";
+        } else if (resourcePath.endsWith(".jpg") || resourcePath.endsWith(".jpeg")) {
+
+            UtilsLayer.logClient(resourcePath+" jpeg");
+            return "image/jpeg";
+        } else if (resourcePath.endsWith(".gif")) {
+
+            UtilsLayer.logClient(resourcePath+" gif");
+            return "image/gif";
+        } else if (resourcePath.endsWith(".svg")) {
+
+            UtilsLayer.logClient(resourcePath+" svg");
+            return "image/svg+xml";
+        }
+         else if (resourcePath.endsWith(".webp")) {
+            UtilsLayer.logClient(resourcePath + " image/webp");
+            return "image/webp";
+        } else if (resourcePath.endsWith(".ico")) {
+            UtilsLayer.logClient(resourcePath+" ico");
+            return "image/x-icon";
+        } else if (resourcePath.endsWith(".woff")) {
+            UtilsLayer.logClient(resourcePath+" woff");
+            return "font/woff";
+        } else if (resourcePath.endsWith(".woff2")) {
+            UtilsLayer.logClient(resourcePath+" woff2");
+            return "font/woff2";
+        } else if (resourcePath.endsWith(".ttf")) {
+            UtilsLayer.logClient(resourcePath+" tft");
+            return "font/ttf";
+        } else if (resourcePath.endsWith(".eot")) {
+            UtilsLayer.logClient(resourcePath+" fontonject");
+            return "application/vnd.ms-fontobject";
+        } else if (resourcePath.endsWith(".otf")) {
+            UtilsLayer.logClient(resourcePath+" otf");
+            return "font/otf";
+        } else if (resourcePath.endsWith(".html") || resourcePath.endsWith(".htm")) {
+            return "text/html";
+        } else if ((resourcePath.endsWith(".json")||(resourcePath.endsWith(".map")))) {
+            return "application/json";
+        } else if (resourcePath.endsWith(".xml")) {
+            return "application/xml";
+        } else if (resourcePath.endsWith(".txt")) {
+            return "text/plain";
+        } else if (resourcePath.endsWith(".pdf")) {
+            return "application/pdf";
+        } else if (resourcePath.endsWith(".zip")) {
+            return "application/zip";
+        } else if (resourcePath.endsWith(".tar")) {
+            return "application/x-tar";
+        } else if (resourcePath.endsWith(".gz")) {
+            return "application/gzip";
+        } else if (resourcePath.endsWith(".mp3")) {
+            return "audio/mpeg";
+        } else if (resourcePath.endsWith(".wav")) {
+            return "audio/wav";
+        } else if (resourcePath.endsWith(".mp4")) {
+            return "video/mp4";
+        } else if (resourcePath.endsWith(".webm")) {
+            return "video/webm";
+        } else if (resourcePath.endsWith(".ogg")) {
+            return "audio/ogg";
+        } else if (resourcePath.endsWith(".webp")) {
+            return "image/webp";
+        } else if (resourcePath.endsWith(".csv")) {
+            return "text/csv";
+        } else if (resourcePath.endsWith(".doc")) {
+            return "application/msword";
+        } else if (resourcePath.endsWith(".docx")) {
+            return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        } else if (resourcePath.endsWith(".xls")) {
+            return "application/vnd.ms-excel";
+        } else if (resourcePath.endsWith(".xlsx")) {
+            return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        } else if (resourcePath.endsWith(".ppt")) {
+            return "application/vnd.ms-powerpoint";
+        } else if (resourcePath.endsWith(".pptx")) {
+            return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+        } else {
+            return "application/octet-stream"; // По умолчанию для неизвестных типов
+        }
+    }
+
 
     protected void saveCookies(String cookie) {
         // Сохраняем куки в хранилище
