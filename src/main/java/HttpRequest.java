@@ -5,7 +5,8 @@ import java.util.Map;
 
 public class HttpRequest {
 //    private final Map<String, String> cookiesMap = new HashMap<>(); // Хранилище для кук
-    private Map<String, Map<String, String>> requestCookiesMap = new HashMap<>();
+    private Map<String, Map<String, String>> requestForProxyCookiesMap = new HashMap<>();
+    private Map<String, Map<String, String>> requestForProxyHeadersMap = new HashMap<>();
 
     // Метод для извлечения requestId из заголовков
     protected static String extractRequestId(String message) {
@@ -140,7 +141,7 @@ public class HttpRequest {
 
     protected void saveCookies(String requestId, String cookie) {
         // Получаем хранилище кук для запроса
-        Map<String, String> cookiesMap = requestCookiesMap.computeIfAbsent(requestId, k -> new HashMap<>());
+        Map<String, String> cookiesMap = requestForProxyCookiesMap.computeIfAbsent(requestId, k -> new HashMap<>());
 
         // Сохраняем куки в хранилище
         String[] cookieParts = cookie.split(";");
@@ -152,9 +153,18 @@ public class HttpRequest {
         }
     }
 
+    protected void saveHeaders(String requestId, Map<String, String> headers) {
+        requestForProxyHeadersMap.put(requestId, headers);
+        //не забыть потом удалять их из мапы ну нужном этапе
+    }
+
+    protected Map<String, String> getHeadersForRequest(String requestId) {
+        return requestForProxyHeadersMap.get(requestId);
+    }
+
     protected String getCookiesForRequest(String requestId) {
         // Получаем хранилище кук для запроса
-        Map<String, String> cookiesMap = requestCookiesMap.get(requestId);
+        Map<String, String> cookiesMap = requestForProxyCookiesMap.get(requestId);
         if (cookiesMap == null || cookiesMap.isEmpty()) {
             return null;
         }

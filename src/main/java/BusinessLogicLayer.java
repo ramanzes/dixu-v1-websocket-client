@@ -138,6 +138,8 @@ public class BusinessLogicLayer {
                 }
             }
 
+            httpRequest.saveHeaders(requestId,responseHeaders);
+
             // Сохраняем куки из ответа
             if (responseHeaders.containsKey("Set-Cookie")) {
                 String setCookieHeader = responseHeaders.get("Set-Cookie");
