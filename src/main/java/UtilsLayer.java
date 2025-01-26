@@ -80,6 +80,7 @@ public class UtilsLayer {
             for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
                 if (entry.getKey() != null) {
                     responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+                    UtilsLayer.logClient("responseHeaders=["+entry.getKey()+"]:{"+entry.getValue()+"}");
                 }
             }
 
@@ -87,7 +88,7 @@ public class UtilsLayer {
             if (responseHeaders.containsKey("Set-Cookie")) {
                 String setCookieHeader = responseHeaders.get("Set-Cookie");
                 requestDataService.saveCookies(setCookieHeader); // Сохраняем куки
-                UtilsLayer.logClient("Set-Cookie from Django: " + setCookieHeader, true);
+                UtilsLayer.logClient("Set-Cookie from Local Webserver: " + setCookieHeader);
             }
 
             // Получаем тип контента
