@@ -61,20 +61,19 @@ public class BusinessLogicLayer {
             // Обрабатываем ответ от Django
             if (httpResponse != null) {
                 try {
-                    // Формируем HTTP-ответ с заголовками и телом
-                    StringBuilder responseBuilder = new StringBuilder();
-                    responseBuilder.append("HTTP/1.1 ").append(httpResponse.getStatusCode()).append(" OK\r\n");
-
-                    // Добавляем все заголовки
-                    for (Map.Entry<String, String> header : httpResponse.getHeaders().entrySet()) {
-                        responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
-                    }
-
-                    // Добавляем тело ответа
-                    responseBuilder.append("\r\n").append(httpResponse.getBody());
-
                     // Отправляем ответ прокси-серверу
                     if (httpRequest.isHtmlPageRequest(resourcePath)) {
+                        // Формируем HTTP-ответ с заголовками и телом
+                        StringBuilder responseBuilder = new StringBuilder();
+                        responseBuilder.append("HTTP/1.1 ").append(httpResponse.getStatusCode()).append(" OK\r\n");
+
+                        // Добавляем все заголовки
+                        for (Map.Entry<String, String> header : httpResponse.getHeaders().entrySet()) {
+                            responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
+                        }
+
+                        // Добавляем тело ответа
+                        responseBuilder.append("\r\n").append(httpResponse.getBody());
                         // Текстовые данные (HTML, CSS, JS)
                         String pageContentUpdatePath = responseBuilder.toString();
                         pageContentUpdatePath =httpResponse.modifyHtmlPaths(pageContentUpdatePath, contentType); // Модифицируем пути
