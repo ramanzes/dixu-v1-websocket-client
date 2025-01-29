@@ -68,7 +68,7 @@ import java.util.Map;
 
                     // Отправляем часть сообщения
                     session.getBasicRemote().sendText(jsonChunk);
-                    UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов",true);
+//                    UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов",true);
 
                     offset += chunkSize;
                 }
@@ -120,7 +120,7 @@ import java.util.Map;
                     chunk.flip();
                     // Отправляем текущий фрагмент
                     session.getBasicRemote().sendBinary(chunk, isLast);
-                    UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт",true);
+//                    UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт",true);
 
                     offset += chunkSize;
                 }

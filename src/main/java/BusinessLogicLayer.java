@@ -134,7 +134,8 @@ public class BusinessLogicLayer {
             for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
                 if (entry.getKey() != null) {
                     responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
-                    UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
+                    if (HttpRequest.isHtmlPure(urlString))
+                        UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
                 }
             }
 

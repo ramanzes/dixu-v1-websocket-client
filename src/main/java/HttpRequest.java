@@ -32,6 +32,19 @@ public class HttpRequest {
         return false;
     }
 
+    /**
+     * Проверяет, является ли запрос запросом к HTML-странице.
+     */
+    protected static boolean isHtmlPure(@NotNull String resourcePath) {
+        // Если путь заканчивается на "/" или на ".html", это запрос к HTML-странице
+        if (resourcePath.isEmpty() || resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm") || !resourcePath.contains("."))
+        {
+            UtilsLayer.logClient("ресурс определён как html", true);
+            return true;
+        }
+        UtilsLayer.logClient("ресурс НЕ определён как html", true);
+        return false;
+    }
 
     public static String getContentType(String resourcePath) {
         if (resourcePath.equals("")) {
