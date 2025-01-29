@@ -1,4 +1,3 @@
-import org.jetbrains.annotations.NotNull;
 
 import javax.websocket.Session;
 import java.io.*;
@@ -94,15 +93,13 @@ public class BusinessLogicLayer {
 
 
 
-    //метод отправляет запрос на локальный web сервер и возвращает ответ с него
-//    protected static HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies)
-    protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies, String requestId){
+
+    protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies, String requestId) {
         try {
             URL url = new URL(urlString);
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod(method);
 
-            UtilsLayer.logClient("connection"+connection.toString(),true);
             // Устанавливаем заголовки
             String[] headers = requestWithCookies.split("\r\n");
             for (String header : headers) {
@@ -111,6 +108,11 @@ public class BusinessLogicLayer {
                     connection.setRequestProperty(keyValue[0].trim(), keyValue[1].trim());
                 }
             }
+
+            // Устанавливаем дополнительные заголовки
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0");
+            connection.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+            connection.setRequestProperty("Accept-Language", "en-US,en;q=0.5");
 
             if ("POST".equalsIgnoreCase(method)) {
                 connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
@@ -139,7 +141,7 @@ public class BusinessLogicLayer {
                 }
             }
 
-            httpRequest.saveHeaders(requestId,responseHeaders);
+            httpRequest.saveHeaders(requestId, responseHeaders);
 
             // Сохраняем куки из ответа
             if (responseHeaders.containsKey("Set-Cookie")) {
@@ -147,7 +149,6 @@ public class BusinessLogicLayer {
                 httpRequest.saveCookies(requestId, setCookieHeader); // Сохраняем куки для запроса
                 UtilsLayer.logClient("Set-Cookie from Django: " + setCookieHeader, true);
             }
-
 
             // Получаем тип контента
             String contentType = connection.getContentType();
@@ -181,6 +182,95 @@ public class BusinessLogicLayer {
         }
     }
 
+
+//
+//    //метод отправляет запрос на локальный web сервер и возвращает ответ с него
+////    protected static HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies)
+//    protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies, String requestId){
+//        try {
+//            URL url = new URL(urlString);
+//            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+//            connection.setRequestMethod(method);
+//
+//            UtilsLayer.logClient("connection"+connection.toString(),true);
+//            // Устанавливаем заголовки
+//            String[] headers = requestWithCookies.split("\r\n");
+//            for (String header : headers) {
+//                if (header.contains(":")) {
+//                    String[] keyValue = header.split(":", 2);
+//                    connection.setRequestProperty(keyValue[0].trim(), keyValue[1].trim());
+//                }
+//            }
+//
+//            if ("POST".equalsIgnoreCase(method)) {
+//                connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+//                connection.setDoOutput(true); // Разрешаем отправку тела
+//            }
+//
+//            // Если это POST-запрос, отправляем тело
+//            if ("POST".equalsIgnoreCase(method) && requestWithCookies.contains("\r\n\r\n")) {
+//                String body = requestWithCookies.split("\r\n\r\n")[1];
+//                try (OutputStream os = connection.getOutputStream()) {
+//                    byte[] input = body.getBytes(StandardCharsets.UTF_8);
+//                    os.write(input, 0, input.length);
+//                }
+//            }
+//
+//            // Получаем статус-код
+//            int statusCode = connection.getResponseCode();
+//
+//            // Получаем заголовки ответа
+//            Map<String, String> responseHeaders = new HashMap<>();
+//            for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
+//                if (entry.getKey() != null) {
+//                    responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+//                    if (HttpRequest.isHtmlPure(urlString))
+//                        UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
+//                }
+//            }
+//
+//            httpRequest.saveHeaders(requestId,responseHeaders);
+//
+//            // Сохраняем куки из ответа
+//            if (responseHeaders.containsKey("Set-Cookie")) {
+//                String setCookieHeader = responseHeaders.get("Set-Cookie");
+//                httpRequest.saveCookies(requestId, setCookieHeader); // Сохраняем куки для запроса
+//                UtilsLayer.logClient("Set-Cookie from Django: " + setCookieHeader, true);
+//            }
+//
+//
+//            // Получаем тип контента
+//            String contentType = connection.getContentType();
+//
+//            // Обрабатываем ответ в зависимости от типа контента
+//            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
+//                // Текстовые данные (HTML, CSS, JS)
+//                StringBuilder bodyBuilder = new StringBuilder();
+//                try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+//                    String inputLine;
+//                    while ((inputLine = in.readLine()) != null) {
+//                        bodyBuilder.append(inputLine).append("\n");
+//                    }
+//                }
+//                return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
+//            } else {
+//                // Бинарные данные (изображения, шрифты и т.д.)
+//                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+//                try (InputStream inputStream = connection.getInputStream()) {
+//                    byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
+//                    int bytesRead;
+//                    while ((bytesRead = inputStream.read(buffer)) != -1) {
+//                        outputStream.write(buffer, 0, bytesRead);
+//                    }
+//                }
+//                return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
+//            }
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//            return null;
+//        }
+//    }
+//
 
 
 
