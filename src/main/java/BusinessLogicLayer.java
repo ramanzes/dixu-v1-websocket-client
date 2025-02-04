@@ -43,11 +43,11 @@ public class BusinessLogicLayer {
             String localServerUrl = "http://localhost:" + WebSocketLayer.LOCALWEBPORT + resourcePath;
 
             UtilsLayer.logClient("localServerUrl = " + localServerUrl, true);
-            // Извлекаем куки из хранилища
+            // Извлекаем куки из хранилища, которые были сохранены в предыдущих запросах
             String cookies = httpRequest.getCookiesForRequest(requestId);
 
             UtilsLayer.logClient("cookies = " + cookies, true);
-            // Формируем запрос с куками
+            // Формируем запрос с этим же куками
             String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
                     + "Host: localhost\r\n"
                     + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")

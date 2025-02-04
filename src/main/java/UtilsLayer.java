@@ -29,15 +29,20 @@ public class UtilsLayer {
     //неважно что ставит пользователь true или false так как если он указывает этот параметр, то будет действовать условие из константы. благодаря перезагрузки метода
     public static void logClient(String logs, boolean debug) {
         if (WebSocketLayer.DEBUG) {
+            System.out.println("----------------Start--------------------------------------------------------------------------------------------------------------");
             System.out.print("websocket-client Logs(" + getTimeNow() + "): dev=[" + WebSocketLayer.DEVICEID + "]:");
             StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
             StackTraceElement caller = stackTrace[2]; // 0 - это getStackTrace, 1 - logClient, 2 - вызывающий метод
             String className = caller.getClassName();
             String methodName = caller.getMethodName();
             System.out.println("[" + className + "." + methodName + "] " + logs);
+            System.out.println("*****************End**************************************************************************************************************");
         }
     }
 
+    public static void logClientLine(){
+        logClient("__________________________________________________________________________________________________________________________________________________________________________________________");
+    }
 
 
 }

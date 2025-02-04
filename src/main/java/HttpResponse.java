@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 //public class ResponseDataService {
 //    private final HashMap<String,String> responseHeaders = new HashMap<>();
@@ -34,11 +36,11 @@ import java.util.Map;
                 int offset = 0;
 
 
-
-                // Извлекаем заголовки
+                // Извлекаем заголовки для логирования
+                String headers = "";
                 int index = message.indexOf("\r\n\r\n");
                 if (index != -1) {
-                    String headers = message.substring(0, index);
+                    headers = message.substring(0, index);
 
                     String[] header = headers.split("\r\n");
                     for (String h : header) {
@@ -51,6 +53,7 @@ import java.util.Map;
                     UtilsLayer.logClient("заголовки на отправку на прокси!!! неверный формат",true);
                 }
 
+                //полное сырое сообщение(с заголовками) отправляем частями по сокету в json формате
                 while (offset < length) {
                     int chunkSize = Math.min(UtilsLayer.BUFFER_SIZE, length - offset);
 
@@ -73,7 +76,9 @@ import java.util.Map;
                     offset += chunkSize;
                 }
 
-                UtilsLayer.logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью",true);
+                UtilsLayer.logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью"+"с такими заголовками",true);
+                UtilsLayer.logClient(headers,true);
+
             } catch (Exception e) {
                 UtilsLayer.logClient("Ошибка при отправке текстового сообщения для запроса [" + requestId + "]: " + e.getMessage());
                 e.printStackTrace();
@@ -185,8 +190,8 @@ import java.util.Map;
         }
 
         private String applyRegex(String content, String regex, String type) {
-            java.util.regex.Pattern pattern = java.util.regex.Pattern.compile(regex);
-            java.util.regex.Matcher matcher = pattern.matcher(content);
+            Pattern pattern = Pattern.compile(regex);
+            Matcher matcher = pattern.matcher(content);
 
             StringBuffer modifiedContent = new StringBuffer();
 
