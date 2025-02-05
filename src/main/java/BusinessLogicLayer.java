@@ -17,6 +17,55 @@ public class BusinessLogicLayer {
     public void onOpen(Session session) {
         UtilsLayer.logClient("Connected to server.");
     }
+public String repairHeadersFromProxy(String message){
+    try {
+        // Разбиваем сообщение на строки
+        String[] lines = message.split("\r\n");
+
+        // Обрабатываем стартовую строку
+        String[] requestLineParts = lines[0].split("\\s+", 3);
+        String method = requestLineParts[0];
+        String resourcePath = requestLineParts.length > 1 ? requestLineParts[1] : "";
+        String protocol = requestLineParts.length > 2 ? requestLineParts[2] : "HTTP/1.1";
+
+        // Проверяем и исправляем путь
+        if (resourcePath.isEmpty()) {
+            resourcePath = "/";
+        }
+
+        // Формируем новый заголовок
+        StringBuilder modifiedHeaders = new StringBuilder();
+        modifiedHeaders.append(method).append(" ").append(resourcePath).append(" ").append(protocol).append("\r\n");
+
+        // Обрабатываем остальные заголовки
+        for (int i = 1; i < lines.length; i++) {
+            String line = lines[i];
+            if (line.startsWith("X-Request-Id:") || line.trim().isEmpty()) {
+                continue; // Пропускаем X-Request-Id и пустые строки
+            }
+
+            if (line.toLowerCase().startsWith("host:")) {
+                modifiedHeaders.append("Host: localhost\r\n");
+            } else {
+                modifiedHeaders.append(line).append("\r\n");
+            }
+        }
+
+        // Добавляем финальный перенос строки
+        modifiedHeaders.append("\r\n");
+
+        // Теперь modifiedHeaders содержит исправленный запрос
+        String cleanedMessage = modifiedHeaders.toString();
+        UtilsLayer.logClient("Modified message: " + cleanedMessage, true);
+        return cleanedMessage;
+
+
+    } catch (Exception e) {
+        UtilsLayer.logClient("Error processing message: " + e.getMessage(), true);
+        e.printStackTrace();
+    }
+   return message;
+}
 
     //при получении сообщения(запроса) с прокси-сервера
     public void onMessage(String message, Session session) {
@@ -27,12 +76,17 @@ public class BusinessLogicLayer {
             String requestId = HttpRequest.extractRequestId(message);
             UtilsLayer.logClient("requestId = " + requestId, true);
 
+
+
             // Извлекаем метод (GET или POST)
             String method = message.split(" ")[0];
             UtilsLayer.logClient("method = " + method, true);
 
             // Извлекаем путь и query parameters
             String resourcePath = message.split(" ")[1];
+            if (resourcePath.isEmpty()) {
+                resourcePath = "/"; // Путь по умолчанию
+            }
             UtilsLayer.logClient("resourcePath = " + resourcePath, true);
 
             // Получаем тип контента
@@ -43,25 +97,33 @@ public class BusinessLogicLayer {
             String localServerUrl = "http://localhost:" + WebSocketLayer.LOCALWEBPORT + resourcePath;
 
             UtilsLayer.logClient("localServerUrl = " + localServerUrl, true);
-            // Извлекаем куки из хранилища, которые были сохранены в предыдущих запросах
-            String cookies = httpRequest.getCookiesForRequest(requestId);
+//            // Извлекаем куки из хранилища, которые были сохранены в предыдущих запросах
+//            String cookies = httpRequest.getCookiesForRequest(requestId);
+//
+//            UtilsLayer.logClient("cookies = " + cookies, true);
+//            // Формируем запрос с этим же куками
+//            String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
+//                    + "Host: localhost\r\n"
+//                    + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
+//                    + "\r\n";
 
-            UtilsLayer.logClient("cookies = " + cookies, true);
-            // Формируем запрос с этим же куками
-            String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
-                    + "Host: localhost\r\n"
-                    + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
-                    + "\r\n";
-
-           UtilsLayer.logClient("requestWithCookies:" + requestWithCookies);
+//           UtilsLayer.logClient("requestWithCookies:" + requestWithCookies);
 
 
             // Получаем данные с локального сервера
 //           httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies,requestId);
 
-            // не вижу смысла менять запрос от прокси поэтому код выше не очень нужен хотя может быть хост стоит изменить...
+            // не вижу смысла менять запрос от прокси поэтому код выше не очень нужен хотя может быть хост стоит изменить...  нонужно убрать requestId
+//            java.lang.IllegalArgumentException: Illegal character(s) in message header field: GET  HTTP/1.1
+//            X-Request-Id
 
-            httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, message,requestId);
+            //по идее куки уже должны быть после ответа с локального передаваться на прокси и с него возвращаться
+            //по этому здесь не треба их сохранять в харнилище
+            String modMessage=repairHeadersFromProxy(message);
+            httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, modMessage,requestId);
+
+
+            //не понял вроде уж обработали ответ от джанго в fetchResourceFromLocalServer, что мы делаем в следующем блоке?
 
             // Обрабатываем ответ от Django
             if (httpResponse != null) {
@@ -115,7 +177,7 @@ public class BusinessLogicLayer {
                 }
             }
 
-            // Устанавливаем дополнительные заголовки
+            // Устанавливаем дополнительные заголовки!!!! нужно ли если мы проксируем заголовки с прокси
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0");
             connection.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
             connection.setRequestProperty("Accept-Language", "en-US,en;q=0.5");
