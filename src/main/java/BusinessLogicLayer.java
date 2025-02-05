@@ -54,8 +54,14 @@ public class BusinessLogicLayer {
                     + "\r\n";
 
            UtilsLayer.logClient("requestWithCookies:" + requestWithCookies);
+
+
             // Получаем данные с локального сервера
-           httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies,requestId);
+//           httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies,requestId);
+
+            // не вижу смысла менять запрос от прокси поэтому код выше не очень нужен хотя может быть хост стоит изменить...
+
+            httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, message,requestId);
 
             // Обрабатываем ответ от Django
             if (httpResponse != null) {
