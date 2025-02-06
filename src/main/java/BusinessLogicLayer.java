@@ -24,7 +24,7 @@ public class BusinessLogicLayer {
     }
 
 
-    public static JSONObject parseHeadersToJson(String input) {
+    public static String parseHeadersToJson(String input) {
         JSONObject json = new JSONObject();
         String[] lines = input.split("\\r?\\n");
 
@@ -35,65 +35,79 @@ public class BusinessLogicLayer {
             int colonIndex = line.indexOf(':');
             if (colonIndex == -1) continue; // Пропускаем строки без двоеточия
 
+
+
             String key = line.substring(0, colonIndex).trim();
-            String value = line.substring(colonIndex + 1).trim();
+            String value = ""; line.substring(colonIndex + 1).trim();
+            if (key.toLowerCase().startsWith("host:")) {
+                value = "localhost:"+WebSocketLayer.LOCALWEBPORT;
+            } else {
+                value = line.substring(colonIndex + 1).trim();
+            }
 
             json.put(key, value);
         }
 
-        return json;
+        StringBuilder headers = new StringBuilder();
+        for (String key : json.keySet()) {
+                headers.append(key)
+                        .append(": ")
+                        .append(json.getString(key))
+                        .append("\r\n");
+        }
+        return headers.toString();
     }
 
-public String repairHeadersFromProxy(String message){
-    try {
-        // Разбиваем сообщение на строки
-        String[] lines = message.split("\r\n");
-        UtilsLayer.logClient(String.valueOf(lines.length));
-        // Обрабатываем стартовую строку
-        String[] requestLineParts = lines[0].split("\\s+", 3);
-        String method = requestLineParts[0];
-        String resourcePath = requestLineParts.length > 1 ? requestLineParts[1] : "";
-        String protocol = requestLineParts.length > 2 ? requestLineParts[2] : "HTTP/1.1";
-
-        // Проверяем и исправляем путь
-        if (resourcePath.isEmpty()) {
-            resourcePath = "/";
-        }
-
-        // Формируем новый заголовок
-        StringBuilder modifiedHeaders = new StringBuilder();
-        modifiedHeaders.append(method).append(" ").append(resourcePath).append(" ").append(protocol).append("\r\n");
-
-        // Обрабатываем остальные заголовки
-        for (int i = 1; i < lines.length; i++) {
-            String line = lines[i];
-            if (line.startsWith("X-Request-Id:") || line.trim().isEmpty()) {
-                continue; // Пропускаем X-Request-Id и пустые строки
-            }
-
-            UtilsLayer.logClient(line.toString());
-            if (line.toLowerCase().startsWith("host:")) {
-                modifiedHeaders.append("Host: localhost\r\n");
-            } else {
-                modifiedHeaders.append(line).append("\r\n");
-            }
-        }
-
-        // Добавляем финальный перенос строки
-        modifiedHeaders.append("\r\n");
-
-        // Теперь modifiedHeaders содержит исправленный запрос
-        String cleanedMessage = modifiedHeaders.toString();
-        UtilsLayer.logClient("Modified message: " + cleanedMessage, true);
-        return cleanedMessage;
-
-
-    } catch (Exception e) {
-        UtilsLayer.logClient("Error processing message: " + e.getMessage(), true);
-        e.printStackTrace();
-    }
-   return message;
-}
+//public String repairHeadersFromProxy(String message){
+//    try {
+//        // Разбиваем сообщение на строки
+//        String[] lines = message.split("\r\n");
+//        UtilsLayer.logClient(String.valueOf(lines.length));
+//        // Обрабатываем стартовую строку
+//        String[] requestLineParts = lines[0].split("\\s+", 3);
+//        String method = requestLineParts[0];
+//        String resourcePath = requestLineParts.length > 1 ? requestLineParts[1] : "";
+//        String protocol = requestLineParts.length > 2 ? requestLineParts[2] : "HTTP/1.1";
+//
+//        // Проверяем и исправляем путь
+//        if (resourcePath.isEmpty()) {
+//            resourcePath = "/";
+//        }
+//
+//        // Формируем новый заголовок
+//        StringBuilder modifiedHeaders = new StringBuilder();
+//        modifiedHeaders.append(method).append(" ").append(resourcePath).append(" ").append(protocol).append("\r\n");
+//
+//        // Обрабатываем остальные заголовки
+//        for (int i = 1; i < lines.length; i++) {
+//            String line = lines[i];
+//            if (line.startsWith("X-Request-Id:") || line.trim().isEmpty()) {
+//                continue; // Пропускаем X-Request-Id и пустые строки
+//            }
+//
+//            UtilsLayer.logClient(line.toString());
+//            if (line.toLowerCase().startsWith("host:")) {
+//                modifiedHeaders.append("Host: localhost\r\n");
+//            } else {
+//                modifiedHeaders.append(line).append("\r\n");
+//            }
+//        }
+//
+//        // Добавляем финальный перенос строки
+//        modifiedHeaders.append("\r\n");
+//
+//        // Теперь modifiedHeaders содержит исправленный запрос
+//        String cleanedMessage = modifiedHeaders.toString();
+//        UtilsLayer.logClient("Modified message: " + cleanedMessage, true);
+//        return cleanedMessage;
+//
+//
+//    } catch (Exception e) {
+//        UtilsLayer.logClient("Error processing message: " + e.getMessage(), true);
+//        e.printStackTrace();
+//    }
+//   return message;
+//}
 
     //при получении сообщения(запроса) с прокси-сервера
     public void onMessage(String message, Session session) {
@@ -126,21 +140,23 @@ public String repairHeadersFromProxy(String message){
 
             UtilsLayer.logClient("localServerUrl = " + localServerUrl, true);
             // Извлекаем куки из хранилища, которые были сохранены в предыдущих запросах
-            String cookies = httpRequest.getCookiesForRequest(requestId);
-
-            UtilsLayer.logClient("cookies = " + cookies, true);
+//            String cookies = httpRequest.getCookiesForRequest(requestId);
+//
+//            UtilsLayer.logClient("cookies = " + cookies, true);
             // Формируем запрос с этим же куками
+//            String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
+//                    + "Host: localhost\r\n"
+//                    + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
+//                    + "\r\n";
+
+
+            //таким образом мы проксируем все заголовки
             String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
-                    + "Host: localhost\r\n"
-                    + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
-                    + "\r\n";
+                    + parseHeadersToJson(message)
+                    + "\r\n"; // Пустая строка в конце заголовков
 
            UtilsLayer.logClient("requestWithCookies:" + requestWithCookies);
 
-
-            JSONObject json = parseHeadersToJson(message);
-
-            UtilsLayer.logClient(json.toString(4));
             // Получаем данные с локального сервера
            httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies,requestId);
 
