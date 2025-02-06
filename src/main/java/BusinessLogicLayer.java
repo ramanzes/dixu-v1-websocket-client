@@ -44,6 +44,7 @@ public String repairHeadersFromProxy(String message){
                 continue; // Пропускаем X-Request-Id и пустые строки
             }
 
+            UtilsLayer.logClient(line.toString());
             if (line.toLowerCase().startsWith("host:")) {
                 modifiedHeaders.append("Host: localhost\r\n");
             } else {
@@ -120,6 +121,7 @@ public String repairHeadersFromProxy(String message){
             //по идее куки уже должны быть после ответа с локального передаваться на прокси и с него возвращаться
             //по этому здесь не треба их сохранять в харнилище
             String modMessage=repairHeadersFromProxy(message);
+            UtilsLayer.logClient("modMessage:"+modMessage);
             httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, modMessage,requestId);
 
 
@@ -157,9 +159,6 @@ public String repairHeadersFromProxy(String message){
             }
         }
     }
-
-
-
 
 
     protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies, String requestId) {
