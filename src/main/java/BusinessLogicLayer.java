@@ -1,4 +1,8 @@
 
+import com.google.gson.JsonObject;
+import netscape.javascript.JSObject;
+import org.json.JSONObject;
+
 import javax.websocket.Session;
 import java.io.*;
 import java.net.HttpURLConnection;
@@ -18,6 +22,28 @@ public class BusinessLogicLayer {
     public void onOpen(Session session) {
         UtilsLayer.logClient("Connected to server.");
     }
+
+
+    public static JSONObject parseHeadersToJson(String input) {
+        JSONObject json = new JSONObject();
+        String[] lines = input.split("\\r?\\n");
+
+        for (int i = 1; i < lines.length; i++) { // Пропускаем первую строку
+            String line = lines[i].trim();
+            if (line.isEmpty()) continue;
+
+            int colonIndex = line.indexOf(':');
+            if (colonIndex == -1) continue; // Пропускаем строки без двоеточия
+
+            String key = line.substring(0, colonIndex).trim();
+            String value = line.substring(colonIndex + 1).trim();
+
+            json.put(key, value);
+        }
+
+        return json;
+    }
+
 public String repairHeadersFromProxy(String message){
     try {
         // Разбиваем сообщение на строки
@@ -99,21 +125,24 @@ public String repairHeadersFromProxy(String message){
             String localServerUrl = "http://localhost:" + WebSocketLayer.LOCALWEBPORT + resourcePath;
 
             UtilsLayer.logClient("localServerUrl = " + localServerUrl, true);
-//            // Извлекаем куки из хранилища, которые были сохранены в предыдущих запросах
-//            String cookies = httpRequest.getCookiesForRequest(requestId);
-//
-//            UtilsLayer.logClient("cookies = " + cookies, true);
-//            // Формируем запрос с этим же куками
-//            String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
-//                    + "Host: localhost\r\n"
-//                    + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
-//                    + "\r\n";
+            // Извлекаем куки из хранилища, которые были сохранены в предыдущих запросах
+            String cookies = httpRequest.getCookiesForRequest(requestId);
 
-//           UtilsLayer.logClient("requestWithCookies:" + requestWithCookies);
+            UtilsLayer.logClient("cookies = " + cookies, true);
+            // Формируем запрос с этим же куками
+            String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
+                    + "Host: localhost\r\n"
+                    + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
+                    + "\r\n";
+
+           UtilsLayer.logClient("requestWithCookies:" + requestWithCookies);
 
 
+            JSONObject json = parseHeadersToJson(message);
+
+            UtilsLayer.logClient(json.toString(4));
             // Получаем данные с локального сервера
-//           httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies,requestId);
+           httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies,requestId);
 
             // не вижу смысла менять запрос от прокси поэтому код выше не очень нужен хотя может быть хост стоит изменить...  нонужно убрать requestId
 //            java.lang.IllegalArgumentException: Illegal character(s) in message header field: GET  HTTP/1.1
@@ -121,9 +150,10 @@ public String repairHeadersFromProxy(String message){
 
             //по идее куки уже должны быть после ответа с локального передаваться на прокси и с него возвращаться
             //по этому здесь не треба их сохранять в харнилище
-            String modMessage=repairHeadersFromProxy(message);
-            UtilsLayer.logClient("modMessage:"+modMessage);
-            httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, modMessage,requestId);
+//            String modMessage=repairHeadersFromProxy(message);
+
+
+//            httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, modMessage,requestId);
 
 
             //не понял вроде уж обработали ответ от джанго в fetchResourceFromLocalServer, что мы делаем в следующем блоке?
