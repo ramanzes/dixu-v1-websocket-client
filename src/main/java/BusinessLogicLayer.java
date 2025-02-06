@@ -149,7 +149,7 @@ public class BusinessLogicLayer {
 //                    + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
 //                    + "\r\n";
 
-
+            UtilsLayer.logClient("parseHeadersToJson"+parseHeadersToJson(message));
             //таким образом мы проксируем все заголовки
             String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
                     + parseHeadersToJson(message)
