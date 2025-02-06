@@ -4,6 +4,7 @@ import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +22,7 @@ public String repairHeadersFromProxy(String message){
     try {
         // Разбиваем сообщение на строки
         String[] lines = message.split("\r\n");
-
+        UtilsLayer.logClient(String.valueOf(lines.length));
         // Обрабатываем стартовую строку
         String[] requestLineParts = lines[0].split("\\s+", 3);
         String method = requestLineParts[0];
