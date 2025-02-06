@@ -38,7 +38,7 @@ public class BusinessLogicLayer {
 
 
             String key = line.substring(0, colonIndex).trim();
-            String value = ""; line.substring(colonIndex + 1).trim();
+            String value = "";// line.substring(colonIndex + 1).trim();
             if (key.toLowerCase().startsWith("host:")) {
                 value = "localhost:"+WebSocketLayer.LOCALWEBPORT;
             } else {
