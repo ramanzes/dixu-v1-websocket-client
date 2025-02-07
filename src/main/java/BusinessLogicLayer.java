@@ -1,6 +1,6 @@
 
-import com.google.gson.JsonObject;
-import netscape.javascript.JSObject;
+//import com.google.gson.JsonObject;
+//import netscape.javascript.JSObject;
 import org.json.JSONObject;
 
 import javax.websocket.Session;
@@ -31,7 +31,7 @@ public class BusinessLogicLayer {
         for (int i = 1; i < lines.length; i++) { // Пропускаем первую строку
             String line = lines[i].trim();
             if (line.isEmpty()) continue;
-
+//            UtilsLayer.logClient(i+" line = "+line,true);
             int colonIndex = line.indexOf(':');
             if (colonIndex == -1) continue; // Пропускаем строки без двоеточия
 
@@ -39,7 +39,7 @@ public class BusinessLogicLayer {
 
             String key = line.substring(0, colonIndex).trim();
             String value = "";// line.substring(colonIndex + 1).trim();
-            if (key.toLowerCase().startsWith("host:")) {
+            if (key.toLowerCase().startsWith("host")) {
                 value = "localhost:"+WebSocketLayer.LOCALWEBPORT;
             } else {
                 value = line.substring(colonIndex + 1).trim();
@@ -149,13 +149,14 @@ public class BusinessLogicLayer {
 //                    + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
 //                    + "\r\n";
 
-            UtilsLayer.logClient("parseHeadersToJson"+parseHeadersToJson(message));
+            String updateHeaders = parseHeadersToJson(message);
+            UtilsLayer.logClient("parseHeadersToJson"+updateHeaders, true);
             //таким образом мы проксируем все заголовки
             String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
-                    + parseHeadersToJson(message)
+                    +updateHeaders
                     + "\r\n"; // Пустая строка в конце заголовков
 
-           UtilsLayer.logClient("requestWithCookies:" + requestWithCookies);
+           UtilsLayer.logClient("requestWithCookies:" + requestWithCookies,true);
 
             // Получаем данные с локального сервера
            httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies,requestId);
