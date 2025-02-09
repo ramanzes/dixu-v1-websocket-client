@@ -21,16 +21,40 @@ public class HttpRequest {
     /**
      * Проверяет, является ли запрос запросом к HTML-странице.
      */
-    protected boolean isHtmlPageRequest(@NotNull String resourcePath) {
-        // Если путь заканчивается на "/" или на ".html", это запрос к HTML-странице
-        if (resourcePath.isEmpty() || resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm") || resourcePath.endsWith(".js") || resourcePath.endsWith(".css") || !resourcePath.contains("."))
-        {
-            UtilsLayer.logClient("ресурс определён как html", true);
-            return true;
-        }
-        UtilsLayer.logClient("ресурс НЕ определён как html", true);
-        return false;
-    }
+//    protected boolean isHtmlPageRequest(@NotNull String resourcePath) {
+//        // Если путь заканчивается на "/" или на ".html", это запрос к HTML-странице
+//        if (resourcePath.isEmpty() || resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm") || resourcePath.endsWith(".js") || resourcePath.endsWith(".css") || !resourcePath.contains("."))
+//        {
+//            UtilsLayer.logClient("ресурс определён как html", true);
+//            return true;
+//        }
+//        UtilsLayer.logClient("ресурс НЕ определён как html", true);
+//        return false;
+//    }
+
+
+//    protected boolean isTextResponse(@NotNull String contentType) {
+//        // Проверяем, текстовые ли это данные
+//        boolean isTextResponse = contentType != null && contentType.startsWith("text/") ||
+//                contentType != null && contentType.contains("javascript") ||
+//                contentType != null && contentType.contains("json") ||
+//                contentType != null && contentType.contains("xml");
+//        UtilsLayer.logClient("Контент тип ресурса определены как Текстовые данные? = ["+isTextResponse+"]", true);
+//        return isTextResponse;
+//    }
+//
+//    protected boolean isGzipped(@NotNull HttpResponse httpResponse) {
+//        // Проверяем, сжат ли контент
+//        boolean isGzipped = httpResponse.getHeaders().containsKey("Content-Encoding") &&
+//                "gzip".equalsIgnoreCase(httpResponse.getHeaders().get("Content-Encoding"));
+//        UtilsLayer.logClient("Контент ресурса сжат? = ["+isGzipped+"]", true);
+//        return isGzipped;
+//    }
+//
+
+
+
+
 
     /**
      * Проверяет, является ли запрос запросом к HTML-странице.

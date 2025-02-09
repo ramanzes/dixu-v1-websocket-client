@@ -1,4 +1,5 @@
 import com.google.gson.JsonObject;
+import org.jetbrains.annotations.NotNull;
 
 import javax.websocket.Session;
 import java.nio.ByteBuffer;
@@ -27,6 +28,29 @@ import java.util.regex.Pattern;
             this.headers = headers;
             this.body = body;
         }
+
+
+
+        protected static boolean isTextResponse(@NotNull String contentType) {
+            // Проверяем, текстовые ли это данные
+            boolean isTextResponse = contentType != null && contentType.startsWith("text/") ||
+                    contentType != null && contentType.contains("javascript") ||
+                    contentType != null && contentType.contains("json") ||
+                    contentType != null && contentType.contains("xml");
+            UtilsLayer.logClient("Контент тип ресурса определены как Текстовые данные? = ["+isTextResponse+"]", true);
+            return isTextResponse;
+        }
+
+        protected boolean isGzipped() {
+            // Проверяем, сжат ли контент
+            boolean isGzipped = this.getHeaders().containsKey("Content-Encoding") &&
+                    "gzip".equalsIgnoreCase(this.getHeaders().get("Content-Encoding"));
+            UtilsLayer.logClient("Контент ресурса сжат? = ["+isGzipped+"]", true);
+            return isGzipped;
+        }
+
+
+
 
         public static void sendTextMessage(Session session, String requestId, String message) {
             try {
@@ -69,7 +93,7 @@ import java.util.regex.Pattern;
                     // Преобразуем объект в строку JSON
                     String jsonChunk = json.toString();
 
-                    // Отправляем часть сообщения
+                    // Отправляем часть сообщения/ сейчас отправляется вместе с заголовком нужно сделать отдельно чтобы заголовки отправлялись и для текстовых и для данных и сохранялись в мапе на сервере по requestId
                     session.getBasicRemote().sendText(jsonChunk);
 //                    UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов",true);
 
@@ -77,7 +101,7 @@ import java.util.regex.Pattern;
                 }
 
                 UtilsLayer.logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью"+" с такими заголовками:",true);
-                UtilsLayer.logClient(headers,true);
+//                UtilsLayer.logClient(headers,true);
 
             } catch (Exception e) {
                 UtilsLayer.logClient("Ошибка при отправке текстового сообщения для запроса [" + requestId + "]: " + e.getMessage());
