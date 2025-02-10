@@ -20,8 +20,15 @@ public class BusinessLogicLayer {
 
     //с прокси сервера все запросы приходят сюда
     public void onOpen(Session session) {
-        UtilsLayer.logClient("Connected to server.");
+        UtilsLayer.logClient("Connected to server. SessionID ["+session.getId().toString()+"]");
     }
+
+    //с прокси сервера все запросы приходят сюда
+    public void onClose(Session session) {
+        UtilsLayer.logClient("Not Connected to server. SessionID ["+session.getId().toString()+"]");
+    }
+
+
 
 
     public static String parseHeadersToJson(String input) {

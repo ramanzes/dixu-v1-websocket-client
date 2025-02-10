@@ -50,7 +50,41 @@ public class WebSocketLayer {
                             businessLogicLayer.onMessage(message, session);
                         }
                     });
+
+                    UtilsLayer.logClient("(session.getOpenSessions()"+session.getOpenSessions().toString(),true);
+
                 }
+
+                // Если серверная часть закрывает соединение с указанным кодом закрытия
+//                @Override
+//                public void onClose(Session session, CloseReason closeReason) {
+//                    if (closeReason.getCloseCode() == CloseReason.CloseCodes.CLOSED_ABNORMALLY) {
+//                        UtilsLayer.logClient("Connection closed abnormally");
+//                    } else if (closeReason.getCloseCode().getCode() == 4000) {
+//                        UtilsLayer.logClient("Device already connected: " + closeReason.getReasonPhrase());
+//                    }
+//                    businessLogicLayer.onClose(session);
+////                    latch.countDown();
+//                }
+                @Override
+                public void onClose(Session session, CloseReason closeReason) {
+                    int code = closeReason.getCloseCode().getCode();
+                    String reason = closeReason.getReasonPhrase();
+
+//                    businessLogicLayer.handleConnectionClose(code, reason);
+
+                    // Специфичная обработка для кода 4000
+                    if (code == 4000) {
+                        UtilsLayer.logClient("FATAL: Device already connected. Stop reconnection attempts!");
+                        UtilsLayer.logClient("Device ID "+DEVICEID+" Conflict"+" This device is already connected elsewhere");
+                    }
+
+                    // Переподключение только для некритичных ошибок
+                    if (code != 4000 && code != 1008) {
+                        UtilsLayer.logClient(" соединение закрыто "+reason);
+                    }
+                }
+
             }, config, new URI("ws://" + IPWS + ":" + PORTWS + "/ws?deviceId=" + DEVICEID));
 
             latch.await();
