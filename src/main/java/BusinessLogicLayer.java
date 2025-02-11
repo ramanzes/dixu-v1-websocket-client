@@ -30,7 +30,7 @@ public class BusinessLogicLayer {
 
 
 
-
+    //получаем все поля заголовка только без первой строки с методом( GET/POST ) и url который мы исправим при вызове
     public static String parseHeadersToJson(String input) {
         JSONObject json = new JSONObject();
         String[] lines = input.split("\\r?\\n");
@@ -67,10 +67,12 @@ public class BusinessLogicLayer {
         String updateHeaders = headers.toString();
         return updateHeaders;
     }
-    //при получении сообщения(запроса) с прокси-сервера
+
+    //событие при получении сообщения с прокси-сервера по сокету
     public void onMessage(String message, Session session) {
         UtilsLayer.logClient("Received message: " + message, true);
 
+        //идём внутрь условия если это отправляемый с прокси request
         if (message.startsWith("GET") || message.startsWith("POST")) {
             // Извлекаем requestId из заголовков
             String requestId = HttpRequest.extractRequestId(message);
@@ -107,9 +109,9 @@ public class BusinessLogicLayer {
 //                    + (cookies != null ? "Cookie: " + cookies + "\r\n" : "")
 //                    + "\r\n";
 
+            //обеспечиваем непрерывную сохранность значений в заголовках в том числе и кук
             String updateHeaders = parseHeadersToJson(message);
-            UtilsLayer.logClient("parseHeadersToJson"+updateHeaders, true);
-            //таким образом мы проксируем все заголовки
+            //таким образом мы проксируем все заголовки, изменяя только первую строку заголовка на resourcePath
             String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
                     +updateHeaders
                     + "\r\n"; // Пустая строка в конце заголовков
@@ -131,32 +133,41 @@ public class BusinessLogicLayer {
 //            httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, modMessage,requestId);
 
 
-            // Определяем contentType из заголовков полученных из локального сервера
-            String contentType = httpResponse.getHeaders().get("Content-Type");
+//            // Определяем contentType из заголовков полученных из локального сервера
+//            String contentType = httpResponse.getHeaders().get("Content-Type");
 
             // Обрабатываем ответ от Django
             if (httpResponse != null) {
                 try {
-                    if (HttpResponse.isTextResponse(contentType) && !httpResponse.isGzipped()) {
-                        // Обрабатываем как текст
-                        StringBuilder responseBuilder = new StringBuilder();
-                        responseBuilder.append("HTTP/1.1 ").append(httpResponse.getStatusCode()).append(" OK\r\n");
 
-                        // Добавляем заголовки
-                        for (Map.Entry<String, String> header : httpResponse.getHeaders().entrySet()) {
-                            responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
-                        }
+//            HTTP-заголовки по протоколу http всегда передаются в текстовом формате, независимо от того, передаются ли бинарные данные (например, изображения) или текстовые данные (например, HTML-страницы).
+// создаём заголовки для отправки на proxy на основе полученных с локального вебсервера
+                    StringBuilder responseBuilder = new StringBuilder();
+                    responseBuilder.append("HTTP/1.1 ").append(httpResponse.getStatusCode()).append(" OK\r\n");
+
+                    // Добавляем заголовки полученные при с
+                    for (Map.Entry<String, String> header : httpResponse.getHeaders().entrySet()) {
+                        responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
+                    }
+
+                    //если данные не сжаты и являются типом текстового контента
+                    if (httpResponse.isTextResponse(httpResponse.getHeaders().get("Content-Type")) && !httpResponse.isGzipped(httpResponse.getHeaders())) {
+
 
                         // Получаем тело ответа
                         String body = (String) httpResponse.getBody();
                         responseBuilder.append("\r\n").append(body);
 
-                        // Отправляем текст
+                        // Отправляем текст заголовки + тело
                         HttpResponse.sendTextMessage(session, requestId, responseBuilder.toString());
                     } else {
+
+                        //отправляем заголовки
+                        HttpResponse.sendTextMessage(session, requestId, responseBuilder.toString());
                         // Обрабатываем как бинарные данные
 //                        String headers = httpResponse.getHeaders(); //здесь нужно создать правильно в тексте заголовки. переопределить метод toString
                         byte[] data = (byte[]) httpResponse.getBody();
+                        //отправляем тело
                         HttpResponse.sendBinaryMessage(session, requestId, data);
                     }
 //                    // Отправляем ответ прокси-серверу
@@ -197,7 +208,7 @@ public class BusinessLogicLayer {
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
             connection.setRequestMethod(method);
 
-//            // Устанавливаем заголовки
+//            // Устанавливаем в connection заголовки(от прокси) полученные с параметрами при вызове этого метода
             String[] headers = requestWithCookies.split("\r\n");
             for (String header : headers) {
                 if (header.contains(":")) {
@@ -205,11 +216,6 @@ public class BusinessLogicLayer {
                     connection.setRequestProperty(keyValue[0].trim(), keyValue[1].trim());
                 }
             }
-
-            // Устанавливаем дополнительные заголовки!!!! нужно ли если мы проксируем заголовки с прокси
-//            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0");
-//            connection.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-//            connection.setRequestProperty("Accept-Language", "en-US,en;q=0.5");
 
             if ("POST".equalsIgnoreCase(method)) {
                 connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
@@ -238,7 +244,8 @@ public class BusinessLogicLayer {
                 }
             }
 
-            httpRequest.saveHeaders(requestId, responseHeaders);
+            //сохраняем заголовки ответа в мапу по ключу id запроса
+//            httpRequest.saveHeaders(requestId, responseHeaders);
 
 //            // Сохраняем куки из ответа
 //            if (responseHeaders.containsKey("Set-Cookie")) {
@@ -253,7 +260,7 @@ public class BusinessLogicLayer {
 
             // Обрабатываем ответ в зависимости от типа контента
 
-            if (contentType != null && (httpResponse.isTextResponse(contentType))) {
+            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpResponse.isGzipped(responseHeaders)) {
 //            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
                 // Текстовые данные (HTML, CSS, JS)
                 StringBuilder bodyBuilder = new StringBuilder();

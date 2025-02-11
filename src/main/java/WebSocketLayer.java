@@ -51,21 +51,11 @@ public class WebSocketLayer {
                         }
                     });
 
-                    UtilsLayer.logClient("(session.getOpenSessions()"+session.getOpenSessions().toString(),true);
+//                    UtilsLayer.logClient("session.getId()=["+session.getId().toString()+"]",true);
 
                 }
 
                 // Если серверная часть закрывает соединение с указанным кодом закрытия
-//                @Override
-//                public void onClose(Session session, CloseReason closeReason) {
-//                    if (closeReason.getCloseCode() == CloseReason.CloseCodes.CLOSED_ABNORMALLY) {
-//                        UtilsLayer.logClient("Connection closed abnormally");
-//                    } else if (closeReason.getCloseCode().getCode() == 4000) {
-//                        UtilsLayer.logClient("Device already connected: " + closeReason.getReasonPhrase());
-//                    }
-//                    businessLogicLayer.onClose(session);
-////                    latch.countDown();
-//                }
                 @Override
                 public void onClose(Session session, CloseReason closeReason) {
                     int code = closeReason.getCloseCode().getCode();
@@ -76,7 +66,7 @@ public class WebSocketLayer {
                     // Специфичная обработка для кода 4000
                     if (code == 4000) {
                         UtilsLayer.logClient("FATAL: Device already connected. Stop reconnection attempts!");
-                        UtilsLayer.logClient("Device ID "+DEVICEID+" Conflict"+" This device is already connected elsewhere");
+                        UtilsLayer.logClient("Device ID ["+DEVICEID+"] Conflict"+" This device is already connected elsewhere");
                     }
 
                     // Переподключение только для некритичных ошибок

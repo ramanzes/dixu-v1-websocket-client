@@ -1,4 +1,5 @@
 import com.google.gson.JsonObject;
+import org.glassfish.grizzly.http.HttpHeader;
 import org.jetbrains.annotations.NotNull;
 
 import javax.websocket.Session;
@@ -31,7 +32,8 @@ import java.util.regex.Pattern;
 
 
 
-        protected static boolean isTextResponse(@NotNull String contentType) {
+        protected static boolean isTextResponse(String contentType) {
+//            String contentType = this.headers.get("Content-Type");
             // Проверяем, текстовые ли это данные
             boolean isTextResponse = contentType != null && contentType.startsWith("text/") ||
                     contentType != null && contentType.contains("javascript") ||
@@ -41,17 +43,17 @@ import java.util.regex.Pattern;
             return isTextResponse;
         }
 
-        protected boolean isGzipped() {
+        protected static boolean isGzipped(Map<String, String> responseHeaders) {
             // Проверяем, сжат ли контент
-            boolean isGzipped = this.getHeaders().containsKey("Content-Encoding") &&
-                    "gzip".equalsIgnoreCase(this.getHeaders().get("Content-Encoding"));
+            boolean isGzipped = responseHeaders.containsKey("Content-Encoding") &&
+                    "gzip".equalsIgnoreCase(responseHeaders.get("Content-Encoding"));
             UtilsLayer.logClient("Контент ресурса сжат? = ["+isGzipped+"]", true);
             return isGzipped;
         }
 
 
 
-
+        //здесь и заголовки и данные едины для текстовых сообщений. для бинарных этим методом мы отправляем только заголовки. связать их можно будет только по requestId
         public static void sendTextMessage(Session session, String requestId, String message) {
             try {
     //            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
@@ -119,7 +121,8 @@ import java.util.regex.Pattern;
             }
         }
 
-        //Добавьте requestId в начало данных. первые байты содержат requestId (UUID), а остальные — данные
+        //Добавьте requestId в начало данных. первые байты содержат requestId (UUID), а остальные — данные.
+        //т.е. в каждой порции ответа содержится requestId, чтобы на сервере собрать всё до кучи правильно.
         public static void sendBinaryMessage(Session session, String requestId, byte[] data) {
             try {
                 // Вычисление хэша отправляемых данных
