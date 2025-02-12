@@ -149,14 +149,14 @@ public class BusinessLogicLayer {
                     for (Map.Entry<String, String> header : httpResponse.getHeaders().entrySet()) {
                         responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
                     }
-
+                    responseBuilder.append("\r\n");
                     //если данные не сжаты и являются типом текстового контента
                     if (httpResponse.isTextResponse(httpResponse.getHeaders().get("Content-Type")) && !httpResponse.isGzipped(httpResponse.getHeaders())) {
 
 
                         // Получаем тело ответа
                         String body = (String) httpResponse.getBody();
-                        responseBuilder.append("\r\n").append(body);
+                        responseBuilder.append(body);
 
                         // Отправляем текст заголовки + тело
                         HttpResponse.sendTextMessage(session, requestId, responseBuilder.toString());
