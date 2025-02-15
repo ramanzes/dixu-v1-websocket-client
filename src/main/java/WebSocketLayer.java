@@ -5,14 +5,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 
+import javax.net.ssl.*;
+import java.security.cert.X509Certificate;
+
 public class WebSocketLayer {
     private static final CountDownLatch latch = new CountDownLatch(1);
-    protected static final String DEVICEID = "device-123";
-    private static final String IPWS = "172.16.42.2";
-//    private static final String IPWS = "37.46.18.158";
-    private static final String PORTWS = "8080";
+    protected static final String DEVICEID = "device-1234";
+//    private static final String IPWS = "172.16.42.2";
 
-    protected static final String LOCALWEBPORT ="80";
+      private static final String IPWS = "localhost";
+//    private static final String IPWS = "37.46.18.158";
+//    private static final String PORTWS = "8080";
+    private static final String PORTWS = "8443";
+
+    protected static final String LOCALWEBPORT ="5000";
     protected static final String LOCALWEBPORTSSL ="443";
 //для логов, которые нужно только в режиме debug
     public static final boolean DEBUG = true;
@@ -38,6 +44,9 @@ public class WebSocketLayer {
             ClientEndpointConfig config = ClientEndpointConfig.Builder.create()
                     .configurator(new CustomConfigurator())
                     .build();
+
+
+//            disableSSLCertificateChecking();
 
             container.connectToServer(new Endpoint() {
                 @Override
@@ -75,13 +84,49 @@ public class WebSocketLayer {
                     }
                 }
 
-            }, config, new URI("ws://" + IPWS + ":" + PORTWS + "/ws?deviceId=" + DEVICEID));
+            }, config, new URI("wss://" + IPWS + ":" + PORTWS + "/ws?deviceId=" + DEVICEID));
 
             latch.await();
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
+
+
+
+
+
+//Отключение проверки сертификатов (для тестирования)
+//    Использование:
+//    Вызовите метод disableSSLCertificateChecking() перед установкой соединения:
+    public void disableSSLCertificateChecking() {
+    try {
+        // Создаем TrustManager, который принимает любой сертификат
+        TrustManager[] trustAllCerts = new TrustManager[]{
+                new X509TrustManager() {
+                    public X509Certificate[] getAcceptedIssuers() {
+                        return null;
+                    }
+                    public void checkClientTrusted(X509Certificate[] certs, String authType) {}
+                    public void checkServerTrusted(X509Certificate[] certs, String authType) {}
+                }
+        };
+
+        // Устанавливаем TrustManager
+        SSLContext sc = SSLContext.getInstance("TLS");
+        sc.init(null, trustAllCerts, new java.security.SecureRandom());
+        HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());
+
+        // Отключаем проверку хоста
+        HostnameVerifier allHostsValid = (hostname, session) -> true;
+        HttpsURLConnection.setDefaultHostnameVerifier(allHostsValid);
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+}
+
+
+
 
     public static void main(String[] args) {
         WebSocketLayer webSocketLayer = new WebSocketLayer();

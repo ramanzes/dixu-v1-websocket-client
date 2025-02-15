@@ -68,13 +68,7 @@ import java.util.regex.Pattern;
                 if (index != -1) {
                     headers = message.substring(0, index);
 
-//                    String[] header = headers.split("\r\n");
-//                    for (String h : header) {
-//                        if (h.contains(":")) {
-//                            String[] keyValue = h.split(":", 2);
-//                            UtilsLayer.logClient("!!!заголовки на отправку на прокси["+keyValue[0].trim()+"]"+"["+keyValue[1].trim()+"]",true);
-//                        }
-//                    }
+
                 } else {
                     UtilsLayer.logClient("заголовки на отправку на прокси!!! неверный формат",true);
                 }
@@ -102,8 +96,8 @@ import java.util.regex.Pattern;
                     offset += chunkSize;
                 }
 
-                UtilsLayer.logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью"+" с такими заголовками:",true);
-//                UtilsLayer.logClient(headers,true);
+                UtilsLayer.logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью",true);
+//                UtilsLayer.logClient(" с такими заголовками:"+headers,true);
 
             } catch (Exception e) {
                 UtilsLayer.logClient("Ошибка при отправке текстового сообщения для запроса [" + requestId + "]: " + e.getMessage());
