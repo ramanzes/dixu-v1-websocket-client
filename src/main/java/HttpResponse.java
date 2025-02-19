@@ -3,6 +3,8 @@ import org.glassfish.grizzly.http.HttpHeader;
 import org.jetbrains.annotations.NotNull;
 
 import javax.websocket.Session;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -23,14 +25,46 @@ import java.util.regex.Pattern;
         private final int statusCode;
         private final Map<String, String> headers;
         private final Object body; // Может быть String или byte[]
+        private InputStream bodyStream; // Поток для чтения тела ответа
 
-        public HttpResponse(int statusCode, Map<String, String> headers, Object body) {
+//        public HttpResponse(int statusCode, Map<String, String> headers, Object body) {
+//            this.statusCode = statusCode;
+//            this.headers = headers;
+//            this.body = body;
+//        }
+
+
+        public HttpResponse(int statusCode, Map<String, String> headers, String body) {
             this.statusCode = statusCode;
             this.headers = headers;
             this.body = body;
         }
 
+        public HttpResponse(int statusCode, Map<String, String> headers, byte[] body) {
+            this.statusCode = statusCode;
+            this.headers = headers;
+            this.body = body;
+        }
 
+//        public HttpResponse(int statusCode, Map<String, String> headers, Object body, InputStream bodyStream) {
+//            this.statusCode = statusCode;
+//            this.headers = headers;
+//            this.body = body;
+//            this.bodyStream = bodyStream;
+//        }
+
+
+
+        public InputStream getBodyAsStream() {
+            if (bodyStream != null) {
+                return bodyStream;
+            } else if (body instanceof byte[]) {
+                return new ByteArrayInputStream((byte[]) body);
+            } else if (body instanceof String) {
+                return new ByteArrayInputStream(((String) body).getBytes(StandardCharsets.UTF_8));
+            }
+            return null;
+        }
 
         protected static boolean isTextResponse(String contentType) {
 //            String contentType = this.headers.get("Content-Type");
@@ -120,10 +154,10 @@ import java.util.regex.Pattern;
         public static void sendBinaryMessage(Session session, String requestId, byte[] data) {
             try {
                 // Вычисление хэша отправляемых данных
-                String dataHash = calculateHash(data);
-    //            logClient("Получены данные для запроса [" + requestId + "]: " + Base64.getEncoder().encodeToString(data));
-                UtilsLayer.logClient("Хэш данных для бинарного запроса [" + requestId + "]: " + dataHash,true);
-
+//                String dataHash = calculateHash(data);
+//    //            logClient("Получены данные для запроса [" + requestId + "]: " + Base64.getEncoder().encodeToString(data));
+//                UtilsLayer.logClient("Хэш данных для бинарного запроса [" + requestId + "]: " + dataHash,true);
+//
                 int length = data.length;
                 int offset = 0;
 

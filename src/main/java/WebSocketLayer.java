@@ -1,4 +1,5 @@
 import javax.websocket.*;
+import java.io.IOException;
 import java.net.URI;
 import java.util.Collections;
 import java.util.List;
@@ -56,7 +57,11 @@ public class WebSocketLayer {
                     session.addMessageHandler(new MessageHandler.Whole<String>() {
                         @Override
                         public void onMessage(String message) {
-                            businessLogicLayer.onMessage(message, session);
+                            try {
+                                businessLogicLayer.onMessage(message, session);
+                            } catch (IOException e) {
+                                throw new RuntimeException(e);
+                            }
                         }
                     });
 
