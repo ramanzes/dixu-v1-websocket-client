@@ -2,6 +2,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 public class HttpRequest {
 //    private final Map<String, String> cookiesMap = new HashMap<>(); // Хранилище для кук
@@ -17,6 +18,8 @@ public class HttpRequest {
         }
         return null;
     }
+
+
 
     /**
      * Проверяет, является ли запрос запросом к HTML-странице.

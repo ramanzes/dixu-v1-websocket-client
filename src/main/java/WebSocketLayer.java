@@ -65,8 +65,22 @@ public class WebSocketLayer {
                         }
                     });
 
+
 //                    UtilsLayer.logClient("session.getId()=["+session.getId().toString()+"]",true);
 
+                    // Обработчик для бинарных сообщений
+                    session.addMessageHandler(new MessageHandler.Partial<byte[]>() {
+                        @Override
+                        public void onMessage(byte[] partialMessage, boolean last) {
+
+                            // Здесь вызывается onBinaryMessage
+                            try {
+                                businessLogicLayer.onBinaryMessage(partialMessage, session, last);
+                            } catch (IOException e) {
+                                throw new RuntimeException(e);
+                            }
+                        }
+                    });
                 }
 
                 // Если серверная часть закрывает соединение с указанным кодом закрытия
