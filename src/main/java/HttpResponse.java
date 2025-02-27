@@ -56,6 +56,7 @@ import java.util.regex.Pattern;
 
 
         public InputStream getBodyAsStream() {
+
             if (bodyStream != null) {
                 return bodyStream;
             } else if (body instanceof byte[]) {

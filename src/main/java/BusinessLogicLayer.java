@@ -12,8 +12,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.*;
 import java.util.zip.GZIPInputStream;
 
 public class BusinessLogicLayer {
@@ -90,58 +89,58 @@ public class BusinessLogicLayer {
     }
 
 
-
-    //сюда попадаем когда поступают бинарные данные, по идее только в том случае если с прокси приходят POST данные
+      //сюда попадаем когда поступают бинарные данные, по идее только в том случае если с прокси приходят POST данные
     //на прокси реализуем что все данные POST будут бинарные. т.к. текстовые будем сжимать
     public void onBinaryMessage(byte[] data, Session session, boolean last) throws IOException {
-        // Читаем первый байт, чтобы определить, сжаты ли данные
+        // Read the first byte to determine if the data is compressed
         boolean isGzip = data[0] == 1;
-
-        //размер id устройства + прямой слэш + 36 символа uuid
-        int requestIdLength = WebSocketLayer.DEVICEID.length()+1+36;
-        // Извлекаем requestId кроме первых двух т.к. там флаг сжатия . поэтому offset 1
-        String requestId = new String(data, 1, requestIdLength , StandardCharsets.UTF_8);
-
-
-//        byte[] chunkData = isGzip ? decompressGzip(Arrays.copyOfRange(data, 1+requestIdLength, data.length)): Arrays.copyOfRange(data, 1+requestIdLength, data.length);
-        // Извлекаем данные
+        // Size of device ID + forward slash + 36-character UUID
+        int requestIdLength = WebSocketLayer.DEVICEID.length() + 1 + 36;
+        // Extract the requestId, skipping the first byte (compression flag), so offset is 1
+        String requestId = new String(data, 1, requestIdLength, StandardCharsets.UTF_8);
+        // Extract the data
         byte[] chunkData = Arrays.copyOfRange(data, 1 + requestIdLength, data.length);
-
-        // Если данные сжаты, распаковываем их
+        // If the data is compressed, decompress it
         if (isGzip) {
             chunkData = decompressGzip(chunkData);
         }
-
-
-        UtilsLayer.logClient("мы принимаем бинарные данные POST вот такой requestId="+requestId);
+        UtilsLayer.logClient("We are receiving binary POST data with this requestId=" + requestId);
         WebSocketInputStream inputStream = inputStreamMap.get(requestId);
         if (inputStream != null) {
             inputStream.addData(chunkData);
-            UtilsLayer.logClient("Добавлено " + chunkData.length + " байт в поток для requestId [" + requestId + "]", true);
-            if (last) //finishStream(requestId);
-            inputStream.finish(); // Сигнализируем о завершении потока
+            UtilsLayer.logClient("Added " + chunkData.length + " bytes to the stream for requestId [" + requestId + "]", true);
+            // Instead of finishing the stream here, just mark it as complete
+            // The actual finish() will be called after processing
+            if (last) {
+                // Mark that all data has been received, but don't close the stream yet
+                inputStream.markAllDataReceived();
+                UtilsLayer.logClient("All binary data received for requestId [" + requestId + "]", true);
+            }
+
         } else {
-            UtilsLayer.logClient("Поток для requestId [" + requestId + "] не найден", true);
+            UtilsLayer.logClient("Stream for requestId [" + requestId + "] not found", true);
         }
     }
+
+
 
     // Метод для завершения потока
     public void finishStream(String requestId) {
         WebSocketInputStream inputStream = inputStreamMap.get(requestId);
         if (inputStream != null) {
-            inputStream.finish(); // Сигнализируем о завершении потока
+            inputStream.close(); // Сигнализируем о завершении потока
             inputStreamMap.remove(requestId); // Удаляем поток из хранилища
             UtilsLayer.logClient("Завершён поток для requestId [" + requestId + "]", true);
         } else throw new RuntimeException("Поток для requestId [" + requestId + "] не был найден для завершения");
     }
 
     // Метод для получения InputStream по requestId
-    public WebSocketInputStream getInputStream(String requestId) {
+    public WebSocketInputStream createInputStream(String requestId) {
         WebSocketInputStream inputStream = inputStreamMap.get(requestId);
         if (inputStream==null) {
             inputStream = new WebSocketInputStream();
             inputStreamMap.put(requestId, inputStream);
-        }
+        } else throw new RuntimeException("поток с таким запросом уже был создан ранее "+requestId);
         return inputStream;
     }
 
@@ -187,12 +186,10 @@ public class BusinessLogicLayer {
             {
                 // Создаём поток для POST-запроса //т.к. текстовое сообщение с заголовком по идее должно прийти первым...
                 //requestId у них одинаковые
-                WebSocketInputStream inputStream = getInputStream(requestId);
+                WebSocketInputStream inputStream = createInputStream(requestId);
                 UtilsLayer.logClient(inputStream.toString());
-//                        new WebSocketInputStream();
-//                inputStreamMap.put(requestId, inputStream);
 
-                // Асинхронно отправляем запрос на внутренний сервер
+                // Asynchronously send the request to the internal server
                 new Thread(() -> {
                     try {
                         httpResponse = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies, requestId, inputStream);
@@ -200,13 +197,26 @@ public class BusinessLogicLayer {
                             sendResponseToProxy(session, requestId, httpResponse);
                         }
                     } catch (Exception e) {
-                        UtilsLayer.logClient("Ошибка обработки POST-запроса для requestId [" + requestId + "]: " + e.getMessage());
+                        UtilsLayer.logClient("Error processing POST request for requestId [" + requestId + "]: " + e.getMessage());
                         e.printStackTrace();
                     } finally {
-                        inputStream.finish();
-                        inputStreamMap.remove(requestId);
+                        // Signal that processing is complete
+                        inputStream.signalProcessingComplete();
+
+                        // Schedule cleanup after a small delay to ensure no more access
+                        ScheduledExecutorService executor = Executors.newScheduledThreadPool(1);
+                        executor.schedule(() -> {
+//                            inputStream.close();
+//                            inputStreamMap.remove(requestId);
+                            finishStream(requestId);
+                            UtilsLayer.logClient("Cleaned up stream for requestId [" + requestId + "]", true);
+                            executor.shutdown();
+                        }, 500, TimeUnit.MILLISECONDS);
                     }
                 }).start();
+
+
+
             }
             //либо если GET никаких потоков там быть не может в запросе
             else {
@@ -246,7 +256,7 @@ public class BusinessLogicLayer {
     }
 
 // для POST запросов
-protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies,String requestId, InputStream inputStream) {
+protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies,String requestId, WebSocketInputStream inputStream) {
     try {
         URL url = new URL(urlString);
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
@@ -266,14 +276,15 @@ protected HttpResponse fetchResourceFromLocalServer(String urlString, String met
         // Потоковая передача данных
         try (OutputStream os = connection.getOutputStream()) {
             byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
-            int bytesRead;
-            while ((bytesRead = inputStream.read(buffer)) != -1) {
+            int bytesRead=0;
+            while ((bytesRead = inputStream.read(buffer)) != -1 && bytesRead>-5) {
                 os.write(buffer, 0, bytesRead);
 
                 // Логирование содержимого буфера
                 String bufferContent = new String(buffer, 0, bytesRead, StandardCharsets.UTF_8);
                 UtilsLayer.logClient("Buffer content: " + bufferContent);
-
+                bytesRead=-7;
+                buffer = new byte[UtilsLayer.BUFFER_SIZE];
                 os.flush(); // Обеспечиваем немедленную отправку
             }
         }
@@ -401,21 +412,6 @@ protected HttpResponse fetchResourceFromLocalServer(String urlString, String met
                 }
             }
 
-//            if ("POST".equalsIgnoreCase(method)) {
-//                connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-//                connection.setDoOutput(true); // Разрешаем отправку тела
-//            }
-//
-//            // Если это POST-запрос, отправляем тело
-//            if ("POST".equalsIgnoreCase(method) && requestWithCookies.contains("\r\n\r\n")) {
-//                UtilsLayer.logClient("requestWithCookies:"+requestWithCookies);
-//                String body = requestWithCookies.split("\r\n\r\n")[1];
-//                try (OutputStream os = connection.getOutputStream()) {
-//                    byte[] input = body.getBytes(StandardCharsets.UTF_8);
-//                    os.write(input, 0, input.length);
-//                }
-//            }
-//
             // Получаем статус-код
             int statusCode = connection.getResponseCode();
 

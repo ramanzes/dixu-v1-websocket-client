@@ -1,13 +1,40 @@
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 public class WebSocketInputStream extends InputStream {
     private final BlockingQueue<byte[]> dataQueue = new LinkedBlockingQueue<>();
     private byte[] currentBuffer;
     private int currentBufferPosition;
     private boolean isClosed = false;
+    private boolean allDataReceived = false; // Флаг, указывающий, что все данные были отправлены в поток
+    private final CountDownLatch completionLatch = new CountDownLatch(1); // Сигнализирует завершение обработки
+
+    /**
+     * Помечает, что все данные были получены, но оставляет поток открытым для чтения.
+     */
+    public void markAllDataReceived() {
+        this.allDataReceived = true;
+        // Добавляем пустой массив, чтобы сигнализировать, что больше данных не будет
+        dataQueue.add(new byte[0]);
+    }
+
+    /**
+     * Ожидает завершения обработки потока перед очисткой.
+     */
+    public void awaitProcessingComplete(long timeout, TimeUnit unit) throws InterruptedException {
+        completionLatch.await(timeout, unit);
+    }
+
+    /**
+     * Сигнализирует, что обработка этого потока завершена.
+     */
+    public void signalProcessingComplete() {
+        completionLatch.countDown();
+    }
 
     @Override
     public int read() throws IOException {
@@ -19,10 +46,14 @@ public class WebSocketInputStream extends InputStream {
         if (currentBuffer == null || currentBufferPosition >= currentBuffer.length) {
             try {
                 currentBuffer = dataQueue.take(); // Блокируемся, пока не появятся данные
+                // Если получен пустой буфер и все данные получены, завершаем чтение
+                if (currentBuffer.length == 0 && allDataReceived) {
+                    return -1;
+                }
                 currentBufferPosition = 0;
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new IOException("Thread interrupted while waiting for data", e);
+                throw new IOException("Поток прерван во время ожидания данных", e);
             }
         }
 
@@ -37,14 +68,18 @@ public class WebSocketInputStream extends InputStream {
         }
 
         int bytesRead = 0;
-        while (bytesRead < len) {
+//        while (bytesRead < len) {
             if (currentBuffer == null || currentBufferPosition >= currentBuffer.length) {
                 try {
                     currentBuffer = dataQueue.take(); // Блокируемся, пока не появятся данные
+                    // Если получен пустой буфер и все данные получены, завершаем чтение
+                    if (currentBuffer.length == 0 && allDataReceived) {
+                        return bytesRead == 0 ? -1 : bytesRead;
+                    }
                     currentBufferPosition = 0;
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
-                    throw new IOException("Thread interrupted while waiting for data", e);
+                    throw new IOException("Поток прерван во время ожидания данных", e);
                 }
             }
 
@@ -52,7 +87,7 @@ public class WebSocketInputStream extends InputStream {
             System.arraycopy(currentBuffer, currentBufferPosition, b, off + bytesRead, bytesToCopy);
             currentBufferPosition += bytesToCopy;
             bytesRead += bytesToCopy;
-        }
+//        }
 
         return bytesRead;
     }
@@ -71,15 +106,6 @@ public class WebSocketInputStream extends InputStream {
     public void addData(byte[] data) {
         if (!isClosed) {
             dataQueue.add(data);
-        }
-    }
-
-    /**
-     * Помечает поток как завершенный.
-     */
-    public void finish() {
-        if (!isClosed) {
-            dataQueue.add(new byte[0]); // Добавляем пустой массив, чтобы сигнализировать о завершении
         }
     }
 }
