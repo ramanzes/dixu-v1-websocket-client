@@ -90,7 +90,7 @@ public class BusinessLogicLayer {
         byte[] chunkData = Arrays.copyOfRange(data, 1 + requestIdLength, data.length);
 
         // If the data is compressed, decompress it
-        if (isGzip) {
+        if (isGzip && !last) {
             UtilsLayer.logClient("получено байт данных до распаковки "+String.valueOf(chunkData.length), true);
             //если локальный сервер не поддерживает сжатие, распаковываем
             if (!UtilsLayer.MY_CONFIG.isLocalhostSupportGzip())
@@ -262,7 +262,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
         try (OutputStream os = connection.getOutputStream()) {
             byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
             int bytesRead=0;
-            while ((bytesRead = inputStream.read(buffer)) != -1) {
+            while ((bytesRead = inputStream.myread(buffer)) != -1) {
                 os.write(buffer, 0, bytesRead);
 
                 // Логирование содержимого буфера (только актуальные данные)

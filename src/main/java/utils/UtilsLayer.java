@@ -21,6 +21,7 @@ public class UtilsLayer {
     public final static MyConfig MY_CONFIG = new MyConfig();
     //при отправке текстовых в json возникает ошибка если буфер будет 8192. а для бинарных ошибка на стороне сервера. поэтому 4096
     public static final int BUFFER_SIZE = 4096;
+
     public static String getTimeNow(){
         // Получаем текущее время в человеческом формате
         LocalDateTime now = LocalDateTime.now();
