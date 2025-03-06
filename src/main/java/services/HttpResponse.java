@@ -1,6 +1,8 @@
+package services;
+
 import com.google.gson.JsonObject;
-import org.glassfish.grizzly.http.HttpHeader;
-import org.jetbrains.annotations.NotNull;
+import config.MyConfig;
+import utils.UtilsLayer;
 
 import javax.websocket.Session;
 import java.io.ByteArrayInputStream;
@@ -27,7 +29,7 @@ import java.util.regex.Pattern;
         private final Object body; // Может быть String или byte[]
         private InputStream bodyStream; // Поток для чтения тела ответа
 
-//        public HttpResponse(int statusCode, Map<String, String> headers, Object body) {
+//        public services.HttpResponse(int statusCode, Map<String, String> headers, Object body) {
 //            this.statusCode = statusCode;
 //            this.headers = headers;
 //            this.body = body;
@@ -46,7 +48,7 @@ import java.util.regex.Pattern;
             this.body = body;
         }
 
-//        public HttpResponse(int statusCode, Map<String, String> headers, Object body, InputStream bodyStream) {
+//        public services.HttpResponse(int statusCode, Map<String, String> headers, Object body, InputStream bodyStream) {
 //            this.statusCode = statusCode;
 //            this.headers = headers;
 //            this.body = body;
@@ -82,7 +84,7 @@ import java.util.regex.Pattern;
             // Проверяем, сжат ли контент
             boolean isGzipped = responseHeaders.containsKey("Content-Encoding") &&
                     "gzip".equalsIgnoreCase(responseHeaders.get("Content-Encoding"));
-            UtilsLayer.logClient("Контент ресурса сжат? = ["+isGzipped+"]", true);
+            UtilsLayer.logClient("По информации в заголовках, контент ресурса сжат? = ["+isGzipped+"]", true);
             return isGzipped;
         }
 
@@ -126,13 +128,13 @@ import java.util.regex.Pattern;
 
                     // Отправляем часть сообщения/ сейчас отправляется вместе с заголовком нужно сделать отдельно чтобы заголовки отправлялись и для текстовых и для данных и сохранялись в мапе на сервере по requestId
                     session.getBasicRemote().sendText(jsonChunk);
-//                    UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов",true);
+//                    utils.UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов",true);
 
                     offset += chunkSize;
                 }
 
                 UtilsLayer.logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью",true);
-//                UtilsLayer.logClient(" с такими заголовками:"+headers,true);
+//                utils.UtilsLayer.logClient(" с такими заголовками:"+headers,true);
 
             } catch (Exception e) {
                 UtilsLayer.logClient("Ошибка при отправке текстового сообщения для запроса [" + requestId + "]: " + e.getMessage());
@@ -157,7 +159,7 @@ import java.util.regex.Pattern;
                 // Вычисление хэша отправляемых данных
 //                String dataHash = calculateHash(data);
 //    //            logClient("Получены данные для запроса [" + requestId + "]: " + Base64.getEncoder().encodeToString(data));
-//                UtilsLayer.logClient("Хэш данных для бинарного запроса [" + requestId + "]: " + dataHash,true);
+//                utils.UtilsLayer.logClient("Хэш данных для бинарного запроса [" + requestId + "]: " + dataHash,true);
 //
                 int length = data.length;
                 int offset = 0;
@@ -181,7 +183,7 @@ import java.util.regex.Pattern;
                     chunk.flip();
                     // Отправляем текущий фрагмент
                     session.getBasicRemote().sendBinary(chunk, isLast);
-//                    UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт",true);
+//                    utils.UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт",true);
 
                     offset += chunkSize;
                 }
@@ -267,7 +269,7 @@ import java.util.regex.Pattern;
                 // Если путь начинается с "/" и не является абсолютным URL
                 if (path.startsWith("/") && !path.startsWith("http://") && !path.startsWith("https://") && !path.startsWith("//")) {
                     // Добавляем префикс
-                    String newPath = "/p/" +  WebSocketLayer.DEVICEID + path;
+                    String newPath = "/p/" + UtilsLayer.MY_CONFIG.getDEVICEID() + path;
 
                     // Заменяем старое значение на новое
                     if ("html".equals(type)) {

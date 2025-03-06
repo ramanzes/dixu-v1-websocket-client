@@ -1,8 +1,10 @@
+package services;
+
 import org.jetbrains.annotations.NotNull;
+import utils.UtilsLayer;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 public class HttpRequest {
 //    private final Map<String, String> cookiesMap = new HashMap<>(); // Хранилище для кук
@@ -28,10 +30,10 @@ public class HttpRequest {
 //        // Если путь заканчивается на "/" или на ".html", это запрос к HTML-странице
 //        if (resourcePath.isEmpty() || resourcePath.equals("/") || resourcePath.endsWith(".html") || resourcePath.endsWith(".htm") || resourcePath.endsWith(".js") || resourcePath.endsWith(".css") || !resourcePath.contains("."))
 //        {
-//            UtilsLayer.logClient("ресурс определён как html", true);
+//            utils.UtilsLayer.logClient("ресурс определён как html", true);
 //            return true;
 //        }
-//        UtilsLayer.logClient("ресурс НЕ определён как html", true);
+//        utils.UtilsLayer.logClient("ресурс НЕ определён как html", true);
 //        return false;
 //    }
 
@@ -42,15 +44,15 @@ public class HttpRequest {
 //                contentType != null && contentType.contains("javascript") ||
 //                contentType != null && contentType.contains("json") ||
 //                contentType != null && contentType.contains("xml");
-//        UtilsLayer.logClient("Контент тип ресурса определены как Текстовые данные? = ["+isTextResponse+"]", true);
+//        utils.UtilsLayer.logClient("Контент тип ресурса определены как Текстовые данные? = ["+isTextResponse+"]", true);
 //        return isTextResponse;
 //    }
 //
-//    protected boolean isGzipped(@NotNull HttpResponse httpResponse) {
+//    protected boolean isGzipped(@NotNull services.HttpResponse httpResponse) {
 //        // Проверяем, сжат ли контент
 //        boolean isGzipped = httpResponse.getHeaders().containsKey("Content-Encoding") &&
 //                "gzip".equalsIgnoreCase(httpResponse.getHeaders().get("Content-Encoding"));
-//        UtilsLayer.logClient("Контент ресурса сжат? = ["+isGzipped+"]", true);
+//        utils.UtilsLayer.logClient("Контент ресурса сжат? = ["+isGzipped+"]", true);
 //        return isGzipped;
 //    }
 //

@@ -45,7 +45,7 @@
                 <archive>
                     <manifest>
 <!--                        <mainClass>TestClient</mainClass>-->
-                        <mainClass>WebSocketLayer</mainClass>
+                        <mainClass>websocket.WebSocketLayer</mainClass>
                     </manifest>
                 </archive>
                 <descriptorRefs>

@@ -1,3 +1,8 @@
+package websocket;
+
+import services.BusinessLogicLayer;
+import utils.UtilsLayer;
+
 import javax.websocket.*;
 import java.io.IOException;
 import java.net.URI;
@@ -11,19 +16,9 @@ import java.security.cert.X509Certificate;
 
 public class WebSocketLayer {
     private static final CountDownLatch latch = new CountDownLatch(1);
-    protected static final String DEVICEID = "device-1234";
-//    private static final String IPWS = "172.16.42.2";
 
-      private static final String IPWS = "localhost";
-//    private static final String IPWS = "37.46.18.158";
-//    private static final String PORTWS = "8080";
-    private static final String PORTWS = "8443";
-
-    protected static final String LOCALWEBPORT ="5000";
-    protected static final String LOCALWEBPORTSSL ="443";
 //для логов, которые нужно только в режиме debug
     public static final boolean DEBUG = true;
-
 
     private BusinessLogicLayer businessLogicLayer;
 
@@ -34,7 +29,7 @@ public class WebSocketLayer {
     public static class CustomConfigurator extends ClientEndpointConfig.Configurator {
         @Override
         public void beforeRequest(Map<String, List<String>> headers) {
-            headers.put("X-Device-Id", Collections.singletonList(DEVICEID));
+            headers.put("X-Device-Id", Collections.singletonList(UtilsLayer.MY_CONFIG.getDEVICEID()));
         }
     }
 
@@ -66,7 +61,7 @@ public class WebSocketLayer {
                     });
 
 
-//                    UtilsLayer.logClient("session.getId()=["+session.getId().toString()+"]",true);
+//                    utils.UtilsLayer.logClient("session.getId()=["+session.getId().toString()+"]",true);
 
                     // Обработчик для бинарных сообщений
                     session.addMessageHandler(new MessageHandler.Partial<byte[]>() {
@@ -94,7 +89,7 @@ public class WebSocketLayer {
                     // Специфичная обработка для кода 4000
                     if (code == 4000) {
                         UtilsLayer.logClient("FATAL: Device already connected. Stop reconnection attempts!");
-                        UtilsLayer.logClient("Device ID ["+DEVICEID+"] Conflict"+" This device is already connected elsewhere");
+                        UtilsLayer.logClient("Device ID ["+ UtilsLayer.MY_CONFIG.getDEVICEID()+"] Conflict"+" This device is already connected elsewhere");
                     }
 
                     // Переподключение только для некритичных ошибок
@@ -103,7 +98,7 @@ public class WebSocketLayer {
                     }
                 }
 
-            }, config, new URI("wss://" + IPWS + ":" + PORTWS + "/ws?deviceId=" + DEVICEID));
+            }, config, new URI("wss://" + UtilsLayer.MY_CONFIG.getIPWS()   + ":" + UtilsLayer.MY_CONFIG.getPORTWS() + "/ws?deviceId=" + UtilsLayer.MY_CONFIG.getDEVICEID()));
 
             latch.await();
         } catch (Exception e) {

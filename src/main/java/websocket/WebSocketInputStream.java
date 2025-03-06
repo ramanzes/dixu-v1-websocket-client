@@ -1,3 +1,7 @@
+package websocket;
+
+import utils.UtilsLayer;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.BlockingQueue;
@@ -68,6 +72,7 @@ public class WebSocketInputStream extends InputStream {
         }
 
         int bytesRead = 0;
+        //внимание на этот цикл, не получится ли цикл в цикле в fetchResourceFromLocalServer
 //        while (bytesRead < len) {
             if (currentBuffer == null || currentBufferPosition >= currentBuffer.length) {
                 try {
@@ -81,13 +86,14 @@ public class WebSocketInputStream extends InputStream {
                     Thread.currentThread().interrupt();
                     throw new IOException("Поток прерван во время ожидания данных", e);
                 }
-            }
+//            }
 
             int bytesToCopy = Math.min(len - bytesRead, currentBuffer.length - currentBufferPosition);
             System.arraycopy(currentBuffer, currentBufferPosition, b, off + bytesRead, bytesToCopy);
             currentBufferPosition += bytesToCopy;
             bytesRead += bytesToCopy;
-//        }
+//            UtilsLayer.logClient("Read " + bytesToCopy + " bytes from the stream");
+        }
 
         return bytesRead;
     }
@@ -106,6 +112,7 @@ public class WebSocketInputStream extends InputStream {
     public void addData(byte[] data) {
         if (!isClosed) {
             dataQueue.add(data);
+//            UtilsLayer.logClient("Added " + data.length + " bytes to the stream");
         }
     }
 }

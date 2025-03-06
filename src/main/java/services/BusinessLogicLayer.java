@@ -1,19 +1,18 @@
-
+package services;
 //import com.google.gson.JsonObject;
 //import netscape.javascript.JSObject;
 import org.json.JSONObject;
+import utils.UtilsLayer;
+import websocket.WebSocketInputStream;
 
 import javax.websocket.Session;
 import java.io.*;
 import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.*;
-import java.util.zip.GZIPInputStream;
 
 public class BusinessLogicLayer {
 
@@ -21,8 +20,6 @@ public class BusinessLogicLayer {
     private HttpRequest httpRequest=new HttpRequest();
     // Хранилище потоков для каждого requestId
     private final Map<String, WebSocketInputStream> inputStreamMap = new ConcurrentHashMap<>();
-
-
 
     //с прокси сервера все запросы приходят сюда
     public void onOpen(Session session) {
@@ -44,7 +41,7 @@ public class BusinessLogicLayer {
         for (int i = 1; i < lines.length; i++) { // Пропускаем первую строку
             String line = lines[i].trim();
             if (line.isEmpty()) continue;
-//            UtilsLayer.logClient(i+" line = "+line,true);
+//            utils.UtilsLayer.logClient(i+" line = "+line,true);
             int colonIndex = line.indexOf(':');
             if (colonIndex == -1) continue; // Пропускаем строки без двоеточия
 
@@ -53,7 +50,7 @@ public class BusinessLogicLayer {
             String key = line.substring(0, colonIndex).trim();
             String value = "";// line.substring(colonIndex + 1).trim();
             if (key.toLowerCase().startsWith("host")) {
-                value = "localhost:"+WebSocketLayer.LOCALWEBPORT;
+                value = "localhost:"+ UtilsLayer.MY_CONFIG.getLOCALWEBPORT();
             } else {
                 value = line.substring(colonIndex + 1).trim();
             }
@@ -75,18 +72,7 @@ public class BusinessLogicLayer {
     }
 
 
-    private byte[] decompressGzip(byte[] compressedData) throws IOException {
-        try (ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(compressedData);
-             GZIPInputStream gzipInputStream = new GZIPInputStream(byteArrayInputStream);
-             ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[1024];
-                int len;
-                while ((len = gzipInputStream.read(buffer)) != -1) {
-                    outputStream.write(buffer, 0, len);
-                }
-                return outputStream.toByteArray();
-            }
-    }
+
 
 
       //сюда попадаем когда поступают бинарные данные, по идее только в том случае если с прокси приходят POST данные
@@ -94,18 +80,30 @@ public class BusinessLogicLayer {
     public void onBinaryMessage(byte[] data, Session session, boolean last) throws IOException {
         // Read the first byte to determine if the data is compressed
         boolean isGzip = data[0] == 1;
+        UtilsLayer.logClient("флаг сжатия = "+isGzip);
         // Size of device ID + forward slash + 36-character UUID
-        int requestIdLength = WebSocketLayer.DEVICEID.length() + 1 + 36;
+        int requestIdLength = UtilsLayer.MY_CONFIG.getDEVICEID().length() + 1 + 36;
         // Extract the requestId, skipping the first byte (compression flag), so offset is 1
+        //сервер сжимает данные не всего сообщения, а только тела. не трогая флаг сжатия и idзапроса
         String requestId = new String(data, 1, requestIdLength, StandardCharsets.UTF_8);
         // Extract the data
         byte[] chunkData = Arrays.copyOfRange(data, 1 + requestIdLength, data.length);
+
         // If the data is compressed, decompress it
         if (isGzip) {
-            chunkData = decompressGzip(chunkData);
+            UtilsLayer.logClient("получено байт данных до распаковки "+String.valueOf(chunkData.length), true);
+            //если локальный сервер не поддерживает сжатие, распаковываем
+            if (!UtilsLayer.MY_CONFIG.isLocalhostSupportGzip())
+            {
+                chunkData = utils.UtilsLayer.decompressGzip(chunkData);
+            }
+
+            UtilsLayer.logByteToString(chunkData);
         }
         UtilsLayer.logClient("We are receiving binary POST data with this requestId=" + requestId);
-        WebSocketInputStream inputStream = inputStreamMap.get(requestId);
+//        websocket.WebSocketInputStream inputStream = inputStreamMap.get(requestId);
+
+        WebSocketInputStream inputStream = createOrGetInputStream(requestId);
         if (inputStream != null) {
             inputStream.addData(chunkData);
             UtilsLayer.logClient("Added " + chunkData.length + " bytes to the stream for requestId [" + requestId + "]", true);
@@ -135,12 +133,12 @@ public class BusinessLogicLayer {
     }
 
     // Метод для получения InputStream по requestId
-    public WebSocketInputStream createInputStream(String requestId) {
+    public WebSocketInputStream createOrGetInputStream(String requestId) {
         WebSocketInputStream inputStream = inputStreamMap.get(requestId);
         if (inputStream==null) {
             inputStream = new WebSocketInputStream();
             inputStreamMap.put(requestId, inputStream);
-        } else throw new RuntimeException("поток с таким запросом уже был создан ранее "+requestId);
+        } //else throw new RuntimeException("поток с таким запросом уже был создан ранее "+requestId);
         return inputStream;
     }
 
@@ -163,10 +161,11 @@ public class BusinessLogicLayer {
             if (resourcePath.isEmpty()) {
                 resourcePath = "/"; // Путь по умолчанию
             }
+            final String finalResourcePath = resourcePath; // Создаем новую переменную final
             UtilsLayer.logClient("resourcePath = " + resourcePath, true);
 
             // Формируем URL для локального сервера
-            String localServerUrl = "http://localhost:" + WebSocketLayer.LOCALWEBPORT + resourcePath;
+            String localServerUrl = UtilsLayer.MY_CONFIG.getLOCALHOSTURL() + resourcePath;
             UtilsLayer.logClient("localServerUrl = " + localServerUrl, true);
 
             // Обеспечиваем непрерывную сохранность значений в заголовках, в том числе и кук
@@ -176,23 +175,21 @@ public class BusinessLogicLayer {
                     + "\r\n"; // Пустая строка в конце заголовков
             UtilsLayer.logClient("requestWithCookies:" + requestWithCookies, true);
 
-            // Создаем InputStream для потоковой передачи данных
-//            WebSocketInputStream inputStream = new WebSocketInputStream();
-//            inputStreamMap.put(requestId, inputStream);
-//            HttpResponse httpResponse;
-
             // Получаем данные с локального сервера через потоки если это POST может быть и большой
             if (message.startsWith("POST"))
             {
                 // Создаём поток для POST-запроса //т.к. текстовое сообщение с заголовком по идее должно прийти первым...
                 //requestId у них одинаковые
-                WebSocketInputStream inputStream = createInputStream(requestId);
+                WebSocketInputStream inputStream = createOrGetInputStream(requestId);
                 UtilsLayer.logClient(inputStream.toString());
+
+
 
                 // Asynchronously send the request to the internal server
                 new Thread(() -> {
                     try {
-                        httpResponse = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies, requestId, inputStream);
+// resourcePath не может быть изменена внутри лямбда-выражения, если она не объявлена как final или "эффективно финальная".
+                        httpResponse = fetchResourceFromLocalServer(finalResourcePath, method, requestWithCookies, requestId, inputStream);
                         if (httpResponse != null) {
                             sendResponseToProxy(session, requestId, httpResponse);
                         }
@@ -221,7 +218,7 @@ public class BusinessLogicLayer {
             //либо если GET никаких потоков там быть не может в запросе
             else {
                 // Для GET-запросов используем старую логику
-                httpResponse  = fetchResourceFromLocalServer(localServerUrl, method, requestWithCookies,requestId);
+                httpResponse  = fetchResourceFromLocalServer(resourcePath, method, requestWithCookies, requestId);
                 if (httpResponse != null) {
                     sendResponseToProxy(session, requestId, httpResponse);
                 }
@@ -256,36 +253,26 @@ public class BusinessLogicLayer {
     }
 
 // для POST запросов
-protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies,String requestId, WebSocketInputStream inputStream) {
+protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies,String requestId, WebSocketInputStream inputStream) {
     try {
-        URL url = new URL(urlString);
-        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-        connection.setRequestMethod(method);
-        connection.setDoOutput(true);
-        connection.setChunkedStreamingMode(UtilsLayer.BUFFER_SIZE);
-
-        // Устанавливаем заголовки
-        String[] headers = requestWithCookies.split("\r\n");
-        for (String header : headers) {
-            if (header.contains(":")) {
-                String[] keyValue = header.split(":", 2);
-                connection.setRequestProperty(keyValue[0].trim(), keyValue[1].trim());
-            }
-        }
+        //создаём соединение с локальным сервером
+        HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies);
 
         // Потоковая передача данных
         try (OutputStream os = connection.getOutputStream()) {
             byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
             int bytesRead=0;
-            while ((bytesRead = inputStream.read(buffer)) != -1 && bytesRead>-5) {
+            while ((bytesRead = inputStream.read(buffer)) != -1) {
                 os.write(buffer, 0, bytesRead);
 
-                // Логирование содержимого буфера
-                String bufferContent = new String(buffer, 0, bytesRead, StandardCharsets.UTF_8);
-                UtilsLayer.logClient("Buffer content: " + bufferContent);
-                bytesRead=-7;
-                buffer = new byte[UtilsLayer.BUFFER_SIZE];
+                // Логирование содержимого буфера (только актуальные данные)
+                UtilsLayer.logClient("Read " + bytesRead + " bytes from the stream");
+                byte[] actualData = Arrays.copyOf(buffer, bytesRead); // Копируем только прочитанные байты
+                UtilsLayer.logClient("Buffer content: ", true);
+                UtilsLayer.logByteToString(actualData);
+
                 os.flush(); // Обеспечиваем немедленную отправку
+                Arrays.fill(buffer, (byte) 0); // Очистка буфера
             }
         }
 
@@ -327,90 +314,50 @@ protected HttpResponse fetchResourceFromLocalServer(String urlString, String met
 }
 
 
-//    protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies, InputStream inputStream) {
-//        try {
-//            URL url = new URL(urlString);
-//            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-//            connection.setRequestMethod(method);
-//
-//            // Устанавливаем заголовки
-//            String[] headers = requestWithCookies.split("\r\n");
-//            for (String header : headers) {
-//                if (header.contains(":")) {
-//                    String[] keyValue = header.split(":", 2);
-//                    connection.setRequestProperty(keyValue[0].trim(), keyValue[1].trim());
-//                }
-//            }
-//
-//            if ("POST".equalsIgnoreCase(method)) {
-//                connection.setDoOutput(true); // Разрешаем отправку тела
-//                connection.setChunkedStreamingMode(UtilsLayer.BUFFER_SIZE); // Включаем потоковую передачу
-//
-//                // Потоковая передача данных
-//                try (OutputStream os = connection.getOutputStream()) {
-//                    byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
-//                    int bytesRead;
-//                    while ((bytesRead = inputStream.read(buffer)) != -1) {
-//                        os.write(buffer, 0, bytesRead);
-//                    }
-//                }
-//            }
-//
-//            // Получаем статус-код
-//            int statusCode = connection.getResponseCode();
-//
-//            // Получаем заголовки ответа
-//            Map<String, String> responseHeaders = new HashMap<>();
-//            for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
-//                if (entry.getKey() != null) {
-//                    responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
-//                }
-//            }
-//
-//            // Обрабатываем ответ
-//            if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isGzipped(responseHeaders)) {
-//                // Текстовые данные
-//                StringBuilder bodyBuilder = new StringBuilder();
-//                try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
-//                    String inputLine;
-//                    while ((inputLine = in.readLine()) != null) {
-//                        bodyBuilder.append(inputLine).append("\n");
-//                    }
-//                }
-//                return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
-//            } else {
-//                // Бинарные данные
-//                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-//                try (InputStream inputStreamResponse = connection.getInputStream()) {
-//                    byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
-//                    int bytesRead;
-//                    while ((bytesRead = inputStreamResponse.read(buffer)) != -1) {
-//                        outputStream.write(buffer, 0, bytesRead);
-//                    }
-//                }
-//                return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
-//            }
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//            return null;
-//        }
-//    }
+    // Фильтруем заголовки если не поддерживает сжатие локальный сервер
+    protected String[] updateHeadersGzip(String requestWithCookies) {
+        Set<String> headersToRemove = new HashSet<>(Arrays.asList("accept-encoding", "Another-Header"));
+        String[] headers = requestWithCookies.split("\r\n");
+
+        if (!UtilsLayer.MY_CONFIG.isLocalhostSupportGzip()) {
+            return Arrays.stream(headers)
+                    .filter(header -> !headersToRemove.contains(header.split(":")[0].trim()))
+                    .toArray(String[]::new);
+        } else {
+            return headers;
+        }
+    }
+
+    //устанавливаем заголовки соединения согласно данным
+    protected HttpURLConnection createLocalWebConnection(String resourcePath, String method, String requestWithCookies) throws IOException {
+
+        URL url = new URL(UtilsLayer.MY_CONFIG.getLOCALHOSTURL()+resourcePath);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setRequestMethod(method);
+
+        // Устанавливаем doOutput в true для POST-запросов
+        if ("POST".equalsIgnoreCase(method)) {
+            connection.setDoOutput(true); // Разрешаем запись данных
+        }
+
+        // Устанавливаем в connection заголовки(от прокси) полученные с параметрами при вызове этого метода
+        String[] headers = updateHeadersGzip(requestWithCookies);
+        for (String header : headers) {
+            if (header.contains(":")) {
+                String[] keyValue = header.split(":", 2);
+                connection.setRequestProperty(keyValue[0].trim(), keyValue[1].trim());
+                UtilsLayer.logClient("Установлен заголовок: " + keyValue[0].trim() + " = " + keyValue[1].trim(), true);
+            }
+        }
+        return connection;
+    }
+
 
     //Для GET запросов
-    protected HttpResponse fetchResourceFromLocalServer(String urlString, String method, String requestWithCookies,String requestId) {
+    protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies, String requestId) {
         try {
-            URL url = new URL(urlString);
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestMethod(method);
-
-//            // Устанавливаем в connection заголовки(от прокси) полученные с параметрами при вызове этого метода
-            String[] headers = requestWithCookies.split("\r\n");
-            for (String header : headers) {
-                if (header.contains(":")) {
-                    String[] keyValue = header.split(":", 2);
-                    connection.setRequestProperty(keyValue[0].trim(), keyValue[1].trim());
-                }
-            }
+            //создаём соединение с локальным сервером
+            HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies);
 
             // Получаем статус-код
             int statusCode = connection.getResponseCode();
@@ -420,7 +367,7 @@ protected HttpResponse fetchResourceFromLocalServer(String urlString, String met
             for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
                 if (entry.getKey() != null) {
                     responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
-                    if (HttpRequest.isHtmlPure(urlString))
+                    if (HttpRequest.isHtmlPure(resourcePath))
                         UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
                 }
             }
@@ -452,6 +399,7 @@ protected HttpResponse fetchResourceFromLocalServer(String urlString, String met
                 return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
             }
         } catch (Exception e) {
+            UtilsLayer.logClient("Ошибка при отправке GET-запроса для requestId [" + requestId + "]: " + e.getMessage());
             e.printStackTrace();
             return null;
         }
