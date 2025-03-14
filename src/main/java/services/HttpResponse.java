@@ -6,12 +6,15 @@ import utils.UtilsLayer;
 
 import javax.websocket.Session;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -89,56 +92,78 @@ import java.util.regex.Pattern;
         }
 
 
+        protected static boolean isCompressed(Map<String, String> responseHeaders) {
+
+            // Список поддерживаемых алгоритмов сжатия
+            Set<String> supportedEncodings = new HashSet<>();
+            supportedEncodings.add("gzip");
+            supportedEncodings.add("zstd");
+            supportedEncodings.add("deflate");
+            supportedEncodings.add("compress");
+            supportedEncodings.add("br");
+            // Проверяем, сжат ли контент
+            boolean isCompressed = responseHeaders.containsValue("gzip") || responseHeaders.containsValue("deflate") ||
+                    responseHeaders.containsValue("br") || responseHeaders.containsValue("compress") || responseHeaders.containsValue("zstd");
+            UtilsLayer.logClient("По информации в заголовках, контент ресурса сжат? = [" + isCompressed + "]", true);
+            return isCompressed;
+//            boolean isCompressed = responseHeaders.containsKey("Content-Encoding") &&
+//                    !"identity".equalsIgnoreCase(responseHeaders.get("Content-Encoding"));
+//            UtilsLayer.logClient("По информации в заголовках, контент ресурса сжат? = [" + isCompressed + "]", true);
+//            return isCompressed;
+        }
+
 
         //здесь и заголовки и данные едины для текстовых сообщений. для бинарных этим методом мы отправляем только заголовки. связать их можно будет только по requestId
         public static void sendTextMessage(Session session, String requestId, String message) {
-            try {
-    //            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
+            synchronized (session) { // Синхронизация на уровне сессии. Это гарантирует, что все операции, связанные с одной сессией, выполняются последовательно.
+                try {
+                    //            logClient("Отправка текстового сообщения для запроса [" + requestId + "]");
 
-                int length = message.length();
-                int offset = 0;
-
-
-                // Извлекаем заголовки для логирования
-                String headers = "";
-                int index = message.indexOf("\r\n\r\n");
-                if (index != -1) {
-                    headers = message.substring(0, index);
+                    int length = message.length();
+                    int offset = 0;
 
 
-                } else {
-                    UtilsLayer.logClient("заголовки на отправку на прокси!!! неверный формат",true);
-                }
+                    // Извлекаем заголовки для логирования
+                    String headers = "";
+                    int index = message.indexOf("\r\n\r\n");
+                    if (index != -1) {
+                        headers = message.substring(0, index);
 
-                //полное сырое сообщение(с заголовками) отправляем частями по сокету в json формате
-                while (offset < length) {
-                    int chunkSize = Math.min(UtilsLayer.BUFFER_SIZE, length - offset);
 
-                    String chunk = message.substring(offset, offset + chunkSize);
-                    boolean isLast = (offset + chunkSize >= length);
+                    } else {
+                        UtilsLayer.logClient("заголовки на отправку на прокси!!! неверный формат", true);
+                    }
 
-                    // Формируем JSON-объект для отправки
-                    JsonObject json = new JsonObject();
-                    json.addProperty("requestId", requestId);
-                    json.addProperty("data", chunk);
-                    json.addProperty("isLast", isLast);
+                    //полное сырое сообщение(с заголовками) отправляем частями по сокету в json формате
+                    while (offset < length) {
+                        int chunkSize = Math.min(UtilsLayer.BUFFER_SIZE, length - offset);
 
-                    // Преобразуем объект в строку JSON
-                    String jsonChunk = json.toString();
+                        String chunk = message.substring(offset, offset + chunkSize);
+                        boolean isLast = (offset + chunkSize >= length);
 
-                    // Отправляем часть сообщения/ сейчас отправляется вместе с заголовком нужно сделать отдельно чтобы заголовки отправлялись и для текстовых и для данных и сохранялись в мапе на сервере по requestId
-                    session.getBasicRemote().sendText(jsonChunk);
+                        // Формируем JSON-объект для отправки
+                        JsonObject json = new JsonObject();
+                        json.addProperty("requestId", requestId);
+                        json.addProperty("data", chunk);
+                        json.addProperty("isLast", isLast);
+
+                        // Преобразуем объект в строку JSON
+                        String jsonChunk = json.toString();
+
+                        // Отправляем часть сообщения
+                        session.getBasicRemote().sendText(jsonChunk);
 //                    utils.UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " символов",true);
 
-                    offset += chunkSize;
-                }
+                        offset += chunkSize;
+                    }
 
-                UtilsLayer.logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью",true);
+                    UtilsLayer.logClient("Текстовое сообщение для запроса [" + requestId + "] отправлено полностью", true);
 //                utils.UtilsLayer.logClient(" с такими заголовками:"+headers,true);
 
-            } catch (Exception e) {
-                UtilsLayer.logClient("Ошибка при отправке текстового сообщения для запроса [" + requestId + "]: " + e.getMessage());
-                e.printStackTrace();
+                } catch (Exception e) {
+                    UtilsLayer.logClient("Ошибка при отправке текстового сообщения для запроса [" + requestId + "]: " + e.getMessage());
+                    e.printStackTrace();
+                }
             }
         }
 
@@ -152,45 +177,54 @@ import java.util.regex.Pattern;
             }
         }
 
-        //Добавьте requestId в начало данных. первые байты содержат requestId (UUID), а остальные — данные.
+        // requestId в начало данных. первые байты содержат requestId (UUID), а остальные — данные.
         //т.е. в каждой порции ответа содержится requestId, чтобы на сервере собрать всё до кучи правильно.
         public static void sendBinaryMessage(Session session, String requestId, byte[] data) {
-            try {
-                // Вычисление хэша отправляемых данных
-//                String dataHash = calculateHash(data);
-//    //            logClient("Получены данные для запроса [" + requestId + "]: " + Base64.getEncoder().encodeToString(data));
-//                utils.UtilsLayer.logClient("Хэш данных для бинарного запроса [" + requestId + "]: " + dataHash,true);
-//
-                int length = data.length;
-                int offset = 0;
+            synchronized (session) { // Синхронизация на уровне сессии. Это гарантирует, что все операции, связанные с одной сессией, выполняются последовательно.
+                try {
 
-                while (offset < length) {
-                    int chunkSize = Math.min(UtilsLayer.BUFFER_SIZE, length - offset);
-                    byte[] chunkData = new byte[chunkSize];
+                    int length = data.length;
+                    int offset = 0;
+                    boolean isLast = false;
+                    int chunkSize;
+                    byte[] chunkData;
+                    int bufferSize;
 
-                    System.arraycopy(data, offset, chunkData, 0, chunkSize);
-                    boolean isLast = (offset + chunkSize >= length);
+                    while (offset < length || length == 0) {
+                        chunkSize = Math.min(UtilsLayer.BUFFER_SIZE, length - offset);
+                        chunkData = new byte[chunkSize];
 
-                    // Вычисляем размер буфера (4 байта для длины requestId, длина самого requestId, плюс данные)
-                    int bufferSize = Integer.BYTES + requestId.length() + chunkSize;
-                    ByteBuffer chunk = ByteBuffer.allocate(bufferSize);
+                        System.arraycopy(data, offset, chunkData, 0, chunkSize);
+                        isLast = (offset + chunkSize >= length);
+                        if (length == 0) isLast = true;
 
-                    // Формируем полный пакет с метаданными
-                    //ByteBuffer chunk = ByteBuffer.allocate(requestId.length() + chunkSize); // requestId length + данные
-                    chunk.putInt(requestId.length()); // Длина requestId
-                    chunk.put(requestId.getBytes(StandardCharsets.UTF_8)); // Сам requestId
-                    chunk.put(chunkData); // Данные
-                    chunk.flip();
-                    // Отправляем текущий фрагмент
-                    session.getBasicRemote().sendBinary(chunk, isLast);
-//                    utils.UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт",true);
+                        // Вычисляем размер буфера (4 байта для длины requestId, длина самого requestId, плюс данные)
+                        bufferSize = Integer.BYTES + requestId.length() + chunkSize;
+                        ByteBuffer chunk = ByteBuffer.allocate(bufferSize);
 
-                    offset += chunkSize;
+                        // Формируем полный пакет с метаданными
+                        //ByteBuffer chunk = ByteBuffer.allocate(requestId.length() + chunkSize); // requestId length + данные
+                        chunk.putInt(requestId.length()); // Длина requestId
+                        chunk.put(requestId.getBytes(StandardCharsets.UTF_8)); // Сам requestId
+                        chunk.put(chunkData); // Данные
+                        chunk.flip();
+                        // Отправляем текущий фрагмент
+                        try {
+                            session.getBasicRemote().sendBinary(chunk, isLast);
+                        } catch (IOException e) {
+                            UtilsLayer.logClient("Ошибка при отправке бинарного сообщения для запроса [" + requestId + "]: " + e.getMessage(), true);
+                            throw e; // Повторно выбрасываем исключение, чтобы прервать выполнение
+                        }
+                        utils.UtilsLayer.logClient("Отправка части для запроса [" + requestId + "]: " + chunkSize + " байт", true);
+
+                        if (isLast) break;
+                        offset += chunkSize;
+                    }
+
+                    UtilsLayer.logClient("Бинарное сообщение для запроса [" + requestId + "] отправлено полностью", true);
+                } catch (Exception e) {
+                    e.printStackTrace();
                 }
-
-                UtilsLayer.logClient("Бинарное сообщение для запроса [" + requestId + "] отправлено полностью",true);
-            } catch (Exception e) {
-                e.printStackTrace();
             }
         }
 
@@ -206,6 +240,33 @@ import java.util.regex.Pattern;
             return body;
         }
 
+
+        protected void sendResponseToProxy(Session session, String requestId) {
+            try {
+                StringBuilder responseBuilder = new StringBuilder();
+                responseBuilder.append("HTTP/1.1 ").append(getStatusCode()).append(" OK\r\n");
+                for (Map.Entry<String, String> header : getHeaders().entrySet()) {
+                    responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
+                }
+                responseBuilder.append("\r\n");
+
+                if (isTextResponse(getHeaders().get("Content-Type")) && !isCompressed(getHeaders())) {
+//            if (httpResponse.isTextResponse(httpResponse.getHeaders().get("Content-Type")) && !httpResponse.isGzipped(httpResponse.getHeaders())) {
+                    String body = (String) getBody();
+                    responseBuilder.append(body);
+                    sendTextMessage(session, requestId, responseBuilder.toString());
+                } else {
+                    //отправляем заголовки связь по requestId на стороне сервера
+                    sendTextMessage(session, requestId, responseBuilder.toString());
+                    byte[] data = (byte[]) getBody();
+                    //отправляем данные для этих заголовков
+                    sendBinaryMessage(session, requestId, data);
+                }
+            } catch (Exception e) {
+                UtilsLayer.logClient("Ошибка при отправке ответа для requestId [" + requestId + "]: " + e.getMessage());
+                e.printStackTrace();
+            }
+        }
 
         /**
          * Модифицирует пути в HTML, CSS и JS контенте, добавляя префикс "/p/{deviceid}/" к ссылкам.

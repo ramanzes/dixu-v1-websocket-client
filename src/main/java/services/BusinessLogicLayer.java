@@ -142,6 +142,7 @@ public class BusinessLogicLayer {
         return inputStream;
     }
 
+
 // Событие при получении сообщения с прокси-сервера по сокету
     public void onMessage(String message, Session session) throws IOException {
         UtilsLayer.logClient("Received message: " + message, true);
@@ -189,9 +190,10 @@ public class BusinessLogicLayer {
                 new Thread(() -> {
                     try {
 // resourcePath не может быть изменена внутри лямбда-выражения, если она не объявлена как final или "эффективно финальная".
+                        //метод в реальном времени передаёт поток на локальный сервер, поступающих из тела post данных, проксируемых от клиента через серверную часть приложения
                         httpResponse = fetchResourceFromLocalServer(finalResourcePath, method, requestWithCookies, requestId, inputStream);
                         if (httpResponse != null) {
-                            sendResponseToProxy(session, requestId, httpResponse);
+                           httpResponse.sendResponseToProxy(session, requestId);
                         }
                     } catch (Exception e) {
                         UtilsLayer.logClient("Error processing POST request for requestId [" + requestId + "]: " + e.getMessage());
@@ -212,15 +214,13 @@ public class BusinessLogicLayer {
                     }
                 }).start();
 
-
-
             }
             //либо если GET никаких потоков там быть не может в запросе
             else {
-                // Для GET-запросов используем старую логику
+                // Для GET-запросов проксируем только заголовки
                 httpResponse  = fetchResourceFromLocalServer(resourcePath, method, requestWithCookies, requestId);
                 if (httpResponse != null) {
-                    sendResponseToProxy(session, requestId, httpResponse);
+                    httpResponse.sendResponseToProxy(session, requestId);
                 }
             }
 
@@ -228,29 +228,6 @@ public class BusinessLogicLayer {
         }
     }
 
-    private void sendResponseToProxy(Session session, String requestId, HttpResponse httpResponse) {
-        try {
-            StringBuilder responseBuilder = new StringBuilder();
-            responseBuilder.append("HTTP/1.1 ").append(httpResponse.getStatusCode()).append(" OK\r\n");
-            for (Map.Entry<String, String> header : httpResponse.getHeaders().entrySet()) {
-                responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
-            }
-            responseBuilder.append("\r\n");
-
-            if (httpResponse.isTextResponse(httpResponse.getHeaders().get("Content-Type")) && !httpResponse.isGzipped(httpResponse.getHeaders())) {
-                String body = (String) httpResponse.getBody();
-                responseBuilder.append(body);
-                HttpResponse.sendTextMessage(session, requestId, responseBuilder.toString());
-            } else {
-                HttpResponse.sendTextMessage(session, requestId, responseBuilder.toString());
-                byte[] data = (byte[]) httpResponse.getBody();
-                HttpResponse.sendBinaryMessage(session, requestId, data);
-            }
-        } catch (Exception e) {
-            UtilsLayer.logClient("Ошибка при отправке ответа для requestId [" + requestId + "]: " + e.getMessage());
-            e.printStackTrace();
-        }
-    }
 
 // для POST запросов
 protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies,String requestId, WebSocketInputStream inputStream) {
@@ -286,7 +263,9 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
         }
 
         //  ВОТ ЗДЕСЬ ПОДУМАТЬ НА СЧЁТ СЖАТИЯ РАСЖАТИЯ. НЕ ПОЛУЧИТСЯ ЛИ НАХЛЁСТ. Т.К. ТЕЛО POST У МЕНЯ СЖИМАЕТСЯ ПО СОБСТВЕННОЙ ЛОГИКЕ НА ПРОКСИ
-        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isGzipped(responseHeaders)) {
+
+        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isCompressed(responseHeaders)) {
+//        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isGzipped(responseHeaders)) {
             StringBuilder bodyBuilder = new StringBuilder();
             try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
                 String inputLine;
@@ -304,6 +283,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
                     outputStream.write(buffer, 0, bytesRead);
                 }
             }
+            //возвращаем от локального сервера из потока уже собранное целиком тело ответа
             return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
         }
     } catch (Exception e) {
@@ -375,7 +355,8 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
             String contentType = responseHeaders.get("Content-Type");
             // Обрабатываем ответ в зависимости от типа контента
 
-            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpResponse.isGzipped(responseHeaders)) {
+            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpResponse.isCompressed(responseHeaders)) {
+//            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpResponse.isGzipped(responseHeaders)) {
 //            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
                 // Текстовые данные (HTML, CSS, JS)
                 StringBuilder bodyBuilder = new StringBuilder();
@@ -387,7 +368,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
                 }
                 return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
             } else {
-                // Бинарные данные (изображения, шрифты и т.д.)
+                // Бинарные данные (сжатые данные, или изображения. Или не html,css, а шрифты и т.д.)
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                 try (InputStream inputStream = connection.getInputStream()) {
                     byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
@@ -396,6 +377,8 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
                         outputStream.write(buffer, 0, bytesRead);
                     }
                 }
+
+                //возвращаем от локального сервера из потока уже собранное целиком тело ответа
                 return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
             }
         } catch (Exception e) {

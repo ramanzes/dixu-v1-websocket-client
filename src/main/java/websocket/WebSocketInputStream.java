@@ -65,40 +65,6 @@ public class WebSocketInputStream extends InputStream {
         return currentBuffer[currentBufferPosition++] & 0xFF;
     }
 
-//    @Override
-//    public int read(byte[] b, int off, int len) throws IOException {
-//        if (isClosed) {
-//            return -1; // Поток закрыт
-//        }
-//
-//        int bytesRead = 0;
-//        //внимание на этот цикл, не получится ли цикл в цикле в fetchResourceFromLocalServer
-////        while (bytesRead < len) {
-//            if (currentBuffer == null || currentBufferPosition >= currentBuffer.length) {
-//                try {
-//                    currentBuffer = dataQueue.take(); // Блокируемся, пока не появятся данные
-//                    // Если получен пустой буфер и все данные получены, завершаем чтение
-//                    if (currentBuffer.length == 0 && allDataReceived) {
-//                        return bytesRead == 0 ? -1 : bytesRead;
-//                    }
-//                    currentBufferPosition = 0;
-//                } catch (InterruptedException e) {
-//                    Thread.currentThread().interrupt();
-//                    throw new IOException("Поток прерван во время ожидания данных", e);
-//                }
-////            }
-//
-//            int bytesToCopy = Math.min(len - bytesRead, currentBuffer.length - currentBufferPosition);
-//            System.arraycopy(currentBuffer, currentBufferPosition, b, off + bytesRead, bytesToCopy);
-//            currentBufferPosition += bytesToCopy;
-//            bytesRead += bytesToCopy;
-////            UtilsLayer.logClient("Read " + bytesToCopy + " bytes from the stream");
-//        }
-//
-//        return bytesRead;
-//    }
-//
-
     /**
      * Чтение данных из потока с дополнительной логикой.
      *

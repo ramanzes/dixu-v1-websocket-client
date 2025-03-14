@@ -87,13 +87,24 @@ public class MyConfig {
 
             // Проверяем заголовок Content-Encoding в ответе
             String contentEncoding = connection.getHeaderField("Content-Encoding");
-            if (contentEncoding != null && contentEncoding.toLowerCase().contains("gzip")) {
+            if (contentEncoding != null && (
+                    contentEncoding.toLowerCase().contains("gzip") ||
+                    contentEncoding.toLowerCase().contains("zstd") ||
+                    contentEncoding.toLowerCase().contains("br") ||
+                    contentEncoding.toLowerCase().contains("deflate")
+            )) {
                 return true; // Сервер вернул сжатый ответ
             }
 
             // Дополнительно можно проверить, поддерживает ли сервер сжатие, даже если он не сжал ответ
             String acceptEncoding = connection.getHeaderField("Accept-Encoding");
-            if (acceptEncoding != null && acceptEncoding.toLowerCase().contains("gzip")) {
+            if (acceptEncoding != null && (
+                acceptEncoding.toLowerCase().contains("gzip")||
+                acceptEncoding.toLowerCase().contains("zstd")||
+                acceptEncoding.toLowerCase().contains("br")||
+                acceptEncoding.toLowerCase().contains("deflate")
+            ))
+            {
                 return true; // Сервер поддерживает gzip, но не сжал ответ (например, данные слишком маленькие)
             }
 

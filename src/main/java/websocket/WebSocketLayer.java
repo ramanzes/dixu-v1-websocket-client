@@ -63,13 +63,16 @@ public class WebSocketLayer {
 
 //                    utils.UtilsLayer.logClient("session.getId()=["+session.getId().toString()+"]",true);
 
-                    // Обработчик для бинарных сообщений
+                    // Обработчик для бинарных сообщений (актульно для post зарпосов? остальноe отправляется только заголовки)
                     session.addMessageHandler(new MessageHandler.Partial<byte[]>() {
                         @Override
                         public void onMessage(byte[] partialMessage, boolean last) {
-
+                                if(last){
+                                    System.out.println("last true");
+                                }
                             // Здесь вызывается onBinaryMessage
                             try {
+
                                 businessLogicLayer.onBinaryMessage(partialMessage, session, last);
                             } catch (IOException e) {
                                 throw new RuntimeException(e);
