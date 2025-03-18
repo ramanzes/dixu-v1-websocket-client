@@ -48,7 +48,7 @@ public class WebSocketLayer {
                 @Override
                 public void onOpen(Session session, EndpointConfig config) {
                     businessLogicLayer.onOpen(session);
-
+                    
                     session.addMessageHandler(new MessageHandler.Whole<String>() {
                         @Override
                         public void onMessage(String message) {

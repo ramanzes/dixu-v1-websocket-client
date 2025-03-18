@@ -250,6 +250,9 @@ import java.util.regex.Pattern;
                 }
                 responseBuilder.append("\r\n");
 
+//!!!!!   вот здесь нужно принимать решение сжимать ли(по размеру контента) текстовые данные для прокси или нет.
+// если сам локальный сервер без сжатия работает
+
                 if (isTextResponse(getHeaders().get("Content-Type")) && !isCompressed(getHeaders())) {
 //            if (httpResponse.isTextResponse(httpResponse.getHeaders().get("Content-Type")) && !httpResponse.isGzipped(httpResponse.getHeaders())) {
                     String body = (String) getBody();

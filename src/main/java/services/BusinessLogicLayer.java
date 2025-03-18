@@ -284,6 +284,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
                 }
             }
             //возвращаем от локального сервера из потока уже собранное целиком тело ответа
+            //!!! какое ещё тело ответа ???? здесь в потоке мы отправляем данные через пост. тело ответа это просто результат этой операции
             return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
         }
     } catch (Exception e) {
@@ -377,6 +378,8 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
                         outputStream.write(buffer, 0, bytesRead);
                     }
                 }
+
+// !!!! вот здесь получается лишняя задержка т.е. мы сначала получаем данные с локального сервера на клиента полностью. а только затем проксируем дальше
 
                 //возвращаем от локального сервера из потока уже собранное целиком тело ответа
                 return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
