@@ -4,55 +4,73 @@ import config.MyConfig;
 import utils.UtilsLayer;
 
 import javax.websocket.Session;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 public class ThisDevice {
-    //id у нас определяется в конфиге программы
+    // Статическое поле для хранения единственного экземпляра класса
+    private static ThisDevice instance;
+
+    //эта мапа, где ключ будет id сессии пользовательского браузера, и поддерживает ли локальный сервер на клиенте, его методы сжатия
+    private Map<String,Boolean> locServWithCompress = new HashMap<>();
+
+    //какие методы сжатия поддерживаются локальным сервером на основе запроса с браузера пользвателя
+    private Map<String,Set<String>> userMethodCompress = new HashMap<>();
+
+    private ThisDevice device = ThisDevice.getInstance();
+
+    public ThisDevice getDevice() {
+        return this.device;
+    }
+    // ID устройства определяется в конфиге программы
     final private String id = UtilsLayer.MY_CONFIG.getDEVICEID();
-    final private Session session;
-    //поддерживается ли сжатие на локальном сервере. устанавливается при определении методов сжатия в setMethodCompress
+    // Сессия, которая может быть установлена позже
+//    private Session session;
+    // Поддерживается ли сжатие на локальном сервере
     private Boolean localservWithCompress = false;
+    // Методы сжатия
     private Set<String> methodCompress = null;
 
-    public ThisDevice (Session session) {
-        this.session = session;
+    // Приватный конструктор
+    private ThisDevice() {
+        // Инициализация устройства
     }
 
-    private void setLocalservWithCompress(Boolean localservWithCompress) {
-        this.localservWithCompress = localservWithCompress;
+    // Статический метод для получения экземпляра класса
+    public static ThisDevice getInstance() {
+        if (instance == null) {
+            instance = new ThisDevice();
+        }
+        return instance;
     }
 
-    public void setMethodCompress(Set <String> methodCompress) {
-        //если методы были определены уже для устройства ранее в одном из запросов, то определенные методы не меняются для этой сессии
-        if (!methodCompress.isEmpty()) {
+//    // Метод для установки сессии
+//    public void setSession(Session session) {
+//        this.session = session;
+//    }
+//
+    // Метод для установки методов сжатия
+    public void setMethodCompress(Set<String> methodCompress) {
+        if (methodCompress != null && !methodCompress.isEmpty()) {
             this.methodCompress = methodCompress;
-            setLocalservWithCompress(!methodCompress.isEmpty());
         }
     }
 
+    // Геттеры
     public String getId() {
         return id;
     }
 
-    public Session getSession() {
-        return session;
-    }
+//    public Session getSession() {
+//        return session;
+//    }
 
     public Boolean getLocalservWithCompress() {
-        return localservWithCompress;
+       return this.localservWithCompress = !getMethodCompress().isEmpty();
     }
 
-    public Set <String> getMethodCompress() {
+    public Set<String> getMethodCompress() {
         return methodCompress;
     }
-
-    public ThisDevice(Session session, Boolean localservWithCompress, Set <String> methodCompress) {
-        this.session = session;
-        this.localservWithCompress = localservWithCompress;
-        this.methodCompress = methodCompress;
-    }
-
-
-
 }
-

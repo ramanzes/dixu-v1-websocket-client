@@ -11,16 +11,33 @@ public class HttpRequest {
     private Map<String, Map<String, String>> requestForProxyCookiesMap = new HashMap<>();
     private Map<String, Map<String, String>> requestForProxyHeadersMap = new HashMap<>();
 
+
+
     // Метод для извлечения requestId из заголовков
-    protected static String extractRequestId(String message) {
+    protected static String extractFromHeaders(String message, String head) {
         for (String line : message.split("\n")) {
-            if (line.startsWith("X-Request-Id:")) {
-                return line.substring("X-Request-Id:".length()).trim();
+            if (line.startsWith(head)) {
+                return line.substring(head.length()).trim();
             }
         }
         return null;
     }
 
+    // Метод для извлечения requestId из заголовков
+    protected static String extractRequestId(String message) {
+        return extractFromHeaders(message,"X-Request-Id:");
+//        for (String line : message.split("\n")) {
+//            if (line.startsWith("X-Request-Id:")) {
+//                return line.substring("X-Request-Id:".length()).trim();
+//            }
+//        }
+//        return null;
+    }
+
+    // Метод для извлечения requestId из заголовков
+    protected static String extractClientSessionId(String message) {
+        return extractFromHeaders(message,"Session-Id:");
+    }
 
 
     /**

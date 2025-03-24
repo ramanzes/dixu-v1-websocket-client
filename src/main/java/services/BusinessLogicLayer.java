@@ -1,7 +1,10 @@
 package services;
 //import com.google.gson.JsonObject;
 //import netscape.javascript.JSObject;
+import config.MyConfig;
 import org.json.JSONObject;
+import repository.SessionManager;
+import utils.HttpUtils;
 import utils.UtilsLayer;
 import websocket.WebSocketInputStream;
 
@@ -17,7 +20,12 @@ import java.util.concurrent.*;
 public class BusinessLogicLayer {
 
     private HttpResponse httpResponse;
-    private HttpRequest httpRequest=new HttpRequest();
+//    private HttpRequest httpRequest=new HttpRequest();
+    private SessionManager sessionManager = new SessionManager();
+
+   // хранилище потоков для каждого запроса в основном используется в POST когда с запросом приходит и тело
+    private final Map<String,WebSocketInputStream> clientInputStream = new ConcurrentHashMap<>();
+
     // Хранилище потоков для каждого requestId
     private final Map<String, WebSocketInputStream> inputStreamMap = new ConcurrentHashMap<>();
 
@@ -78,7 +86,7 @@ public class BusinessLogicLayer {
       //сюда попадаем когда поступают бинарные данные, по идее только в том случае если с прокси приходят POST данные
     //на прокси реализуем что все данные POST будут бинарные. т.к. текстовые будем сжимать
     public void onBinaryMessage(byte[] data, Session session, boolean last) throws IOException {
-        // Read the first byte to determine if the data is compressed
+        // Read the first byte to determine if the data is compressed  // собственный флаг сжатия устанавливаемый на прокси
         boolean isGzip = data[0] == 1;
         UtilsLayer.logClient("флаг сжатия = "+isGzip);
         // Size of device ID + forward slash + 36-character UUID
@@ -89,11 +97,24 @@ public class BusinessLogicLayer {
         // Extract the data
         byte[] chunkData = Arrays.copyOfRange(data, 1 + requestIdLength, data.length);
 
+        String sessionId = sessionManager.getSessionIdByRequestId(requestId);
+        SessionManager.UserSession userSession = sessionManager.getUserSession(sessionId);
+
+        //здесь код метода когда мы сжимаем вручную на прокси, формируя свои пакеты в сокете, по своему протоколу, где первые флаги это флаг сжатия и idзапроса
+        //!!! это будет лишним если между пользователем и прокси будет настроено сжатие по стандартному протоколу.
+        // однако выбранные методы сжатия должны поддерживаться локальным сервером на устройстве
         // If the data is compressed, decompress it
+        // эта механика нужна для первого подключения, когда мы не знаем об устройстве, т.е. когда выбранные методы сжатия между прокси и пользовательским браузером ещё не выбраны.
+        // когда они будут выбраны нам нужно их передать сюда на устройство для этой сессии пользователя
+        // после этого нам в первом ответе для пользователя от прокси, нужно вернуть информацию о поддерживаемых методах для этой sessionID и на прокси, после чего обмен будет идти по стандартному протоколу
+
         if (isGzip && !last) {
             UtilsLayer.logClient("получено байт данных до распаковки "+String.valueOf(chunkData.length), true);
             //если локальный сервер не поддерживает сжатие, распаковываем
-            if (!UtilsLayer.MY_CONFIG.isLocalhostSupportGzip())
+//            if (!HttpUtils.MY_CONFIG.isLocalhostSupportGzip())
+            if (userSession.getLocServWithCompress())
+//                    !HttpUtils.getDevice().getLocalservWithCompress())
+            //эту информацию будем брать из мапы по requestId которую мы создадим с помощью HttpUtils.isCompressed()
             {
                 chunkData = utils.UtilsLayer.decompressGzip(chunkData);
             }
@@ -142,6 +163,15 @@ public class BusinessLogicLayer {
         return inputStream;
     }
 
+    // Метод для получения InputStream по requestId
+    public WebSocketInputStream createOrGetInputStream(String sessionId,String requestId) {
+        WebSocketInputStream inputStream = clientInputStream.get(requestId);
+        if (inputStream==null) {
+            inputStream = new WebSocketInputStream();
+            clientInputStream.put(sessionId,inputStream);
+        } //else throw new RuntimeException("поток с таким запросом уже был создан ранее "+requestId);
+        return inputStream;
+    }
 
 // Событие при получении сообщения с прокси-сервера по сокету
     public void onMessage(String message, Session session) throws IOException {
@@ -151,7 +181,12 @@ public class BusinessLogicLayer {
         if (message.startsWith("GET") || message.startsWith("POST")) {
             // Извлекаем requestId из заголовков
             String requestId = HttpRequest.extractRequestId(message);
+
+            String clientSessionId = HttpRequest.extractClientSessionId(message);
             UtilsLayer.logClient("requestId = " + requestId, true);
+
+            //так, как первое, что мы получаем это всего текстовые данные, т.е. заголовки запросов, то здесь производим заполнение данных по пользователю этим устройством
+            sessionManager.addRequestToSession(clientSessionId,requestId);
 
             // Извлекаем метод (GET или POST)
             String method = message.split(" ")[0];
@@ -181,7 +216,7 @@ public class BusinessLogicLayer {
             {
                 // Создаём поток для POST-запроса //т.к. текстовое сообщение с заголовком по идее должно прийти первым...
                 //requestId у них одинаковые
-                WebSocketInputStream inputStream = createOrGetInputStream(requestId);
+                WebSocketInputStream inputStream = createOrGetInputStream(clientSessionId,requestId);
                 UtilsLayer.logClient(inputStream.toString());
 
 
@@ -264,7 +299,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
 
         //  ВОТ ЗДЕСЬ ПОДУМАТЬ НА СЧЁТ СЖАТИЯ РАСЖАТИЯ. НЕ ПОЛУЧИТСЯ ЛИ НАХЛЁСТ. Т.К. ТЕЛО POST У МЕНЯ СЖИМАЕТСЯ ПО СОБСТВЕННОЙ ЛОГИКЕ НА ПРОКСИ
 
-        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isCompressed(responseHeaders)) {
+        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpUtils.isCompressContent(responseHeaders)) {
 //        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isGzipped(responseHeaders)) {
             StringBuilder bodyBuilder = new StringBuilder();
             try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
@@ -300,7 +335,9 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
         Set<String> headersToRemove = new HashSet<>(Arrays.asList("accept-encoding", "Another-Header"));
         String[] headers = requestWithCookies.split("\r\n");
 
-        if (!UtilsLayer.MY_CONFIG.isLocalhostSupportGzip()) {
+//        if (!UtilsLayer.MY_CONFIG.isLocalhostSupportGzip()) {
+
+        if (!HttpUtils.getDevice().getLocalservWithCompress()) {
             return Arrays.stream(headers)
                     .filter(header -> !headersToRemove.contains(header.split(":")[0].trim()))
                     .toArray(String[]::new);
@@ -356,7 +393,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
             String contentType = responseHeaders.get("Content-Type");
             // Обрабатываем ответ в зависимости от типа контента
 
-            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpResponse.isCompressed(responseHeaders)) {
+            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpUtils.isCompressContent(responseHeaders)) {
 //            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpResponse.isGzipped(responseHeaders)) {
 //            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
                 // Текстовые данные (HTML, CSS, JS)

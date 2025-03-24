@@ -1,7 +1,7 @@
 package services;
 
 import com.google.gson.JsonObject;
-import config.MyConfig;
+import utils.HttpUtils;
 import utils.UtilsLayer;
 
 import javax.websocket.Session;
@@ -12,9 +12,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,12 +37,14 @@ import java.util.regex.Pattern;
 //        }
 
 
+        //объекты создаются на основании заголовков, сразу в конструкторе для текстовых ответов
         public HttpResponse(int statusCode, Map<String, String> headers, String body) {
             this.statusCode = statusCode;
             this.headers = headers;
             this.body = body;
         }
 
+        //объекты создаются на основании заголовков, сразу в конструкторе для бинарных ответов
         public HttpResponse(int statusCode, Map<String, String> headers, byte[] body) {
             this.statusCode = statusCode;
             this.headers = headers;
@@ -83,34 +83,8 @@ import java.util.regex.Pattern;
             return isTextResponse;
         }
 
-        protected static boolean isGzipped(Map<String, String> responseHeaders) {
-            // Проверяем, сжат ли контент
-            boolean isGzipped = responseHeaders.containsKey("Content-Encoding") &&
-                    "gzip".equalsIgnoreCase(responseHeaders.get("Content-Encoding"));
-            UtilsLayer.logClient("По информации в заголовках, контент ресурса сжат? = ["+isGzipped+"]", true);
-            return isGzipped;
-        }
 
 
-        protected static boolean isCompressed(Map<String, String> responseHeaders) {
-
-            // Список поддерживаемых алгоритмов сжатия
-            Set<String> supportedEncodings = new HashSet<>();
-            supportedEncodings.add("gzip");
-            supportedEncodings.add("zstd");
-            supportedEncodings.add("deflate");
-            supportedEncodings.add("compress");
-            supportedEncodings.add("br");
-            // Проверяем, сжат ли контент
-            boolean isCompressed = responseHeaders.containsValue("gzip") || responseHeaders.containsValue("deflate") ||
-                    responseHeaders.containsValue("br") || responseHeaders.containsValue("compress") || responseHeaders.containsValue("zstd");
-            UtilsLayer.logClient("По информации в заголовках, контент ресурса сжат? = [" + isCompressed + "]", true);
-            return isCompressed;
-//            boolean isCompressed = responseHeaders.containsKey("Content-Encoding") &&
-//                    !"identity".equalsIgnoreCase(responseHeaders.get("Content-Encoding"));
-//            UtilsLayer.logClient("По информации в заголовках, контент ресурса сжат? = [" + isCompressed + "]", true);
-//            return isCompressed;
-        }
 
 
         //здесь и заголовки и данные едины для текстовых сообщений. для бинарных этим методом мы отправляем только заголовки. связать их можно будет только по requestId
@@ -241,7 +215,8 @@ import java.util.regex.Pattern;
         }
 
 
-        protected void sendResponseToProxy(Session session, String requestId) {
+
+protected void sendResponseToProxy(Session session, String requestId) {
             try {
                 StringBuilder responseBuilder = new StringBuilder();
                 responseBuilder.append("HTTP/1.1 ").append(getStatusCode()).append(" OK\r\n");
@@ -250,16 +225,21 @@ import java.util.regex.Pattern;
                 }
                 responseBuilder.append("\r\n");
 
+// если локальный сервер поддерживает сжатие, то он уже сжал нужные данные
 //!!!!!   вот здесь нужно принимать решение сжимать ли(по размеру контента) текстовые данные для прокси или нет.
-// если сам локальный сервер без сжатия работает
+// если сам локальный сервер без сжатия работает. то мы можем проверить необходимость сжатия и сжать в этом случае
 
-                if (isTextResponse(getHeaders().get("Content-Type")) && !isCompressed(getHeaders())) {
+                //отправляем не сжатый контент только если локальный сервер не сжал его хотя и поддерживает методы сжатия. т.е.контент слишком мал для этого
+                //!!! проверить всегда ли в заголовках будет добавлено что контент может быть сжат, т.е.  Accept-Encoding во избежание ошибки в этом месте
+                if (isTextResponse(getHeaders().get("Content-Type")) && !HttpUtils.isCompressContent(getHeaders()) && HttpUtils.isCompressAccept(getHeaders())) {
 //            if (httpResponse.isTextResponse(httpResponse.getHeaders().get("Content-Type")) && !httpResponse.isGzipped(httpResponse.getHeaders())) {
                     String body = (String) getBody();
                     responseBuilder.append(body);
                     sendTextMessage(session, requestId, responseBuilder.toString());
-                } else {
-                    //отправляем заголовки связь по requestId на стороне сервера
+                }
+                //!!! тут добавить логику если локальный сервер не может сжимать данные то мы должны сами за него сжать их если это необходимо
+                else {
+                    //отправляем сжатые или бинарные данные связь по requestId на стороне сервера
                     sendTextMessage(session, requestId, responseBuilder.toString());
                     byte[] data = (byte[]) getBody();
                     //отправляем данные для этих заголовков

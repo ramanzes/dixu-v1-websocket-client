@@ -1,5 +1,7 @@
 package config;
 
+import repository.ThisDevice;
+import utils.HttpUtils;
 import utils.exceptions.MyOtherExceptions;
 
 import java.io.IOException;
@@ -10,8 +12,10 @@ import java.util.Properties;
 
 public class MyConfig {
     private String DEVICEID, IPWS, PORTWS, LOCALWEBPORT, LOCALWEBPORTSSL, LOCALHOSTURL;
-    private boolean localhostSupportGzip;
+//    private boolean localhostSupportGzip;
     public boolean DEBUG = false;
+
+    private static MyConfig myConfig;
 
     public String getDEVICEID() {
         return DEVICEID;
@@ -41,11 +45,21 @@ public class MyConfig {
         return "https://" + LOCALHOSTURL + ":" + getLOCALWEBPORTSSL();
     }
 
-    public boolean isLocalhostSupportGzip() {
-        return this.localhostSupportGzip;
+//    public boolean isLocalhostSupportGzip() {
+//        return this.localhostSupportGzip;
+//    }
+
+
+    // Статический метод для получения экземпляра класса
+    public static MyConfig getMyConfig() {
+        if (myConfig == null) {
+            myConfig = new MyConfig();
+        }
+        return myConfig;
     }
 
-    public MyConfig() {
+//приватный конструктор патерн синглтон
+    private MyConfig() {
         Properties properties = new Properties();
         try (InputStream input = MyConfig.class.getClassLoader().getResourceAsStream("config.properties")) {
             if (input == null) {
@@ -60,7 +74,8 @@ public class MyConfig {
             this.LOCALWEBPORTSSL = properties.getProperty("LOCALWEBPORTSSL");
             this.LOCALHOSTURL = properties.getProperty("LOCALHOSTURL");
 
-            this.localhostSupportGzip = isGzipSupported(getLOCALHOSTURL());
+           //мне нужно понимание поддерживает ли локальный сервер сжатие по методам конкретного пользователя и его браузера. т.е. мне нужно это делать для каждого запроса. а не так
+//            this.localhostSupportGzip = HttpUtils.isGzipSupported(getLOCALHOSTURL());
             this.DEBUG= Boolean.parseBoolean(properties.getProperty("DEBUG"));
 
 //            System.out.println("Application Name: " + appName);
@@ -72,47 +87,7 @@ public class MyConfig {
 
     }
 
-    //проверить на Django сервере!!!!!!!!!!!!!!!!!! который точно поддерживает сжатие
-    public boolean isGzipSupported(String serverUrl) {
-        try {
-            URL url = new URL(serverUrl);
-            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-            connection.setRequestMethod("GET");
 
-            // Устанавливаем заголовок Accept-Encoding: gzip
-            connection.setRequestProperty("Accept-Encoding", "gzip");
-
-            // Отправляем запрос
-            connection.connect();
-
-            // Проверяем заголовок Content-Encoding в ответе
-            String contentEncoding = connection.getHeaderField("Content-Encoding");
-            if (contentEncoding != null && (
-                    contentEncoding.toLowerCase().contains("gzip") ||
-                    contentEncoding.toLowerCase().contains("zstd") ||
-                    contentEncoding.toLowerCase().contains("br") ||
-                    contentEncoding.toLowerCase().contains("deflate")
-            )) {
-                return true; // Сервер вернул сжатый ответ
-            }
-
-            // Дополнительно можно проверить, поддерживает ли сервер сжатие, даже если он не сжал ответ
-            String acceptEncoding = connection.getHeaderField("Accept-Encoding");
-            if (acceptEncoding != null && (
-                acceptEncoding.toLowerCase().contains("gzip")||
-                acceptEncoding.toLowerCase().contains("zstd")||
-                acceptEncoding.toLowerCase().contains("br")||
-                acceptEncoding.toLowerCase().contains("deflate")
-            ))
-            {
-                return true; // Сервер поддерживает gzip, но не сжал ответ (например, данные слишком маленькие)
-            }
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return false; // Сервер не поддерживает gzip или произошла ошибка
-    }
 
 
 }

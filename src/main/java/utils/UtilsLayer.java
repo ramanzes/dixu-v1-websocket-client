@@ -18,7 +18,7 @@ import java.util.zip.GZIPOutputStream;
 
 public class UtilsLayer {
     //важный объект класса конфигураций, использующий константы во всём приложении из файла config.config.properties
-    public final static MyConfig MY_CONFIG = new MyConfig();
+    public final static MyConfig MY_CONFIG = MyConfig.getMyConfig();
     //при отправке текстовых в json возникает ошибка если буфер будет 8192. а для бинарных ошибка на стороне сервера. поэтому 4096
     public static final int BUFFER_SIZE = 4096;
 
