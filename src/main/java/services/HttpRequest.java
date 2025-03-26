@@ -14,7 +14,7 @@ public class HttpRequest {
 
 
     // Метод для извлечения requestId из заголовков
-    protected static String extractFromHeaders(String message, String head) {
+    private static String extractFromHeaders(String message, String head) {
         for (String line : message.split("\n")) {
             if (line.startsWith(head)) {
                 return line.substring(head.length()).trim();
@@ -26,12 +26,6 @@ public class HttpRequest {
     // Метод для извлечения requestId из заголовков
     protected static String extractRequestId(String message) {
         return extractFromHeaders(message,"X-Request-Id:");
-//        for (String line : message.split("\n")) {
-//            if (line.startsWith("X-Request-Id:")) {
-//                return line.substring("X-Request-Id:".length()).trim();
-//            }
-//        }
-//        return null;
     }
 
     // Метод для извлечения requestId из заголовков

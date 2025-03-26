@@ -231,7 +231,8 @@ protected void sendResponseToProxy(Session session, String requestId) {
 
                 //отправляем не сжатый контент только если локальный сервер не сжал его хотя и поддерживает методы сжатия. т.е.контент слишком мал для этого
                 //!!! проверить всегда ли в заголовках будет добавлено что контент может быть сжат, т.е.  Accept-Encoding во избежание ошибки в этом месте
-                if (isTextResponse(getHeaders().get("Content-Type")) && !HttpUtils.isCompressContent(getHeaders()) && HttpUtils.isCompressAccept(getHeaders())) {
+//                if (isTextResponse(getHeaders().get("Content-Type")) && !HttpUtils.isCompressContent(getHeaders(),requestId) && HttpUtils.isCompressAccept(getHeaders(),requestId)) {
+                if (isTextResponse(getHeaders().get("Content-Type")) && !HttpUtils.isCompressContent(getHeaders(),requestId) ) {
 //            if (httpResponse.isTextResponse(httpResponse.getHeaders().get("Content-Type")) && !httpResponse.isGzipped(httpResponse.getHeaders())) {
                     String body = (String) getBody();
                     responseBuilder.append(body);

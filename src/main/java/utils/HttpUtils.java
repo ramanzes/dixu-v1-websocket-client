@@ -1,6 +1,7 @@
 package utils;
 
 import repository.ThisDevice;
+import repository.UsersSessionManager;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -10,12 +11,6 @@ import java.util.Map;
 import java.util.Set;
 
 public class HttpUtils {
-    private ThisDevice device;
-
-    public HttpUtils(ThisDevice device) {
-        this.device=device;
-    }
-
 
     // Метод для извлечения deviceId из строки
     public static String extractDeviceId(String requestId) {
@@ -89,17 +84,17 @@ public class HttpUtils {
 
 
 
-    public static boolean isCompressAccept(Map<String, String> responseHeaders){
-        return isCompressed(responseHeaders)[1];
+    public static boolean isCompressAccept(Map<String, String> responseHeaders,String requestId){
+        return isCompressed(responseHeaders,requestId)[1];
     }
-    public static boolean isCompressContent(Map<String, String> responseHeaders){
-       return isCompressed(responseHeaders)[0];
+    public static boolean isCompressContent(Map<String, String> responseHeaders,String requestId){
+       return isCompressed(responseHeaders,requestId)[0];
     }
 
     //изначально этот заголовки в этом методе подставляются из ответа от локального сервера на проксируемые заголовки запроса
     //это метод выявляет сжат ли контент согласно заголовкам Content-Encoding в первом элементе массива
     //и поддерживает ли сжатие Accept-Encoding во втором элементе массива
-    private static boolean[] isCompressed(Map<String, String> responseHeaders) {
+    private static boolean[] isCompressed(Map<String, String> responseHeaders,String requestId) {
 
         boolean[] result = new boolean[2]; // results[0] для content-encoding, results[1] для accept-encoding
        //инициация
@@ -107,21 +102,30 @@ public class HttpUtils {
         result[1]=result[0];
 
         // Проверка значений по ключу "Content-Encoding" и "Accept-Encoding"
+//        responseHeaders.forEach((key, value) -> {
+//           UtilsLayer.logClient(key+"  "+value);
+//        });
+        UsersSessionManager usersSessionManager = UsersSessionManager.getInstance();
+        UsersSessionManager.UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
+
+
+//        ThisDevice device = ThisDevice.getInstance();
         responseHeaders.forEach((key, value) -> {
             //сжат ли контент
             if (key.toLowerCase().contains("content-encoding")) {
                 result[0] = getAllPossibleMethods().stream()
                         .anyMatch(encoding -> value.toLowerCase().contains(encoding));
             }
-            if (!ThisDevice.getInstance().getLocalservWithCompress()){
+
+            if (!userSession.getLocServWithCompress()){
                 //поддерживается ли вообще сжатие для методов этого пользовательского браузера
                 if (key.toLowerCase().contains("accept-encoding")) {
                     result[1] = getAllPossibleMethods().stream()
                             .anyMatch(encoding -> value.toLowerCase().contains(encoding));
                 }
-
+                userSession.setUserMethodCompress(getSupportedCompressionMethods(responseHeaders,"accept-encoding"));
                 //присваиваем устройству !?В ЭТОЙ СЕССИИ!? возможные методы
-              ThisDevice.getInstance().setMethodCompress(getSupportedCompressionMethods(responseHeaders,"accept-encoding"));
+//              ThisDevice.getInstance().setMethodCompress(getSupportedCompressionMethods(responseHeaders,"accept-encoding"));
             }
         });
         return result;

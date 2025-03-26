@@ -1,9 +1,8 @@
 package services;
 //import com.google.gson.JsonObject;
 //import netscape.javascript.JSObject;
-import config.MyConfig;
 import org.json.JSONObject;
-import repository.SessionManager;
+import repository.UsersSessionManager;
 import utils.HttpUtils;
 import utils.UtilsLayer;
 import websocket.WebSocketInputStream;
@@ -11,7 +10,6 @@ import websocket.WebSocketInputStream;
 import javax.websocket.Session;
 import java.io.*;
 import java.net.HttpURLConnection;
-import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -21,13 +19,12 @@ public class BusinessLogicLayer {
 
     private HttpResponse httpResponse;
 //    private HttpRequest httpRequest=new HttpRequest();
-    private SessionManager sessionManager = new SessionManager();
+    private UsersSessionManager usersSessionManager = UsersSessionManager.getInstance();
 
-   // хранилище потоков для каждого запроса в основном используется в POST когда с запросом приходит и тело
-    private final Map<String,WebSocketInputStream> clientInputStream = new ConcurrentHashMap<>();
 
-    // Хранилище потоков для каждого requestId
-    private final Map<String, WebSocketInputStream> inputStreamMap = new ConcurrentHashMap<>();
+//
+//    // Хранилище потоков для каждого requestId
+//    private final Map<String, WebSocketInputStream> inputStreamMap = new ConcurrentHashMap<>();
 
     //с прокси сервера все запросы приходят сюда
     public void onOpen(Session session) {
@@ -97,8 +94,8 @@ public class BusinessLogicLayer {
         // Extract the data
         byte[] chunkData = Arrays.copyOfRange(data, 1 + requestIdLength, data.length);
 
-        String sessionId = sessionManager.getSessionIdByRequestId(requestId);
-        SessionManager.UserSession userSession = sessionManager.getUserSession(sessionId);
+//        String sessionId = sessionManager.getSessionIdByRequestId(requestId);
+        UsersSessionManager.UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
 
         //здесь код метода когда мы сжимаем вручную на прокси, формируя свои пакеты в сокете, по своему протоколу, где первые флаги это флаг сжатия и idзапроса
         //!!! это будет лишним если между пользователем и прокси будет настроено сжатие по стандартному протоколу.
@@ -124,7 +121,7 @@ public class BusinessLogicLayer {
         UtilsLayer.logClient("We are receiving binary POST data with this requestId=" + requestId);
 //        websocket.WebSocketInputStream inputStream = inputStreamMap.get(requestId);
 
-        WebSocketInputStream inputStream = createOrGetInputStream(requestId);
+        WebSocketInputStream inputStream = usersSessionManager.createOrGetInputStream(requestId);
         if (inputStream != null) {
             inputStream.addData(chunkData);
             UtilsLayer.logClient("Added " + chunkData.length + " bytes to the stream for requestId [" + requestId + "]", true);
@@ -145,33 +142,29 @@ public class BusinessLogicLayer {
 
     // Метод для завершения потока
     public void finishStream(String requestId) {
-        WebSocketInputStream inputStream = inputStreamMap.get(requestId);
+
+        WebSocketInputStream inputStream =  usersSessionManager.createOrGetInputStream(requestId);
         if (inputStream != null) {
             inputStream.close(); // Сигнализируем о завершении потока
-            inputStreamMap.remove(requestId); // Удаляем поток из хранилища
+            usersSessionManager.removeRequestFromSession(requestId);
+//            inputStreamMap.remove(requestId); // Удаляем поток из хранилища
             UtilsLayer.logClient("Завершён поток для requestId [" + requestId + "]", true);
         } else throw new RuntimeException("Поток для requestId [" + requestId + "] не был найден для завершения");
     }
 
-    // Метод для получения InputStream по requestId
-    public WebSocketInputStream createOrGetInputStream(String requestId) {
-        WebSocketInputStream inputStream = inputStreamMap.get(requestId);
-        if (inputStream==null) {
-            inputStream = new WebSocketInputStream();
-            inputStreamMap.put(requestId, inputStream);
-        } //else throw new RuntimeException("поток с таким запросом уже был создан ранее "+requestId);
-        return inputStream;
-    }
 
-    // Метод для получения InputStream по requestId
-    public WebSocketInputStream createOrGetInputStream(String sessionId,String requestId) {
-        WebSocketInputStream inputStream = clientInputStream.get(requestId);
-        if (inputStream==null) {
-            inputStream = new WebSocketInputStream();
-            clientInputStream.put(sessionId,inputStream);
-        } //else throw new RuntimeException("поток с таким запросом уже был создан ранее "+requestId);
-        return inputStream;
-    }
+
+//    // Метод для получения InputStream по requestId
+//    public WebSocketInputStream createOrGetInputStream(String requestId) {
+//        WebSocketInputStream inputStream = inputStreamMap.get(requestId);
+//        if (inputStream==null) {
+//            inputStream = new WebSocketInputStream();
+//            inputStreamMap.put(requestId, inputStream);
+//        } //else throw new RuntimeException("поток с таким запросом уже был создан ранее "+requestId);
+//        return inputStream;
+//    }
+//
+
 
 // Событие при получении сообщения с прокси-сервера по сокету
     public void onMessage(String message, Session session) throws IOException {
@@ -185,8 +178,10 @@ public class BusinessLogicLayer {
             String clientSessionId = HttpRequest.extractClientSessionId(message);
             UtilsLayer.logClient("requestId = " + requestId, true);
 
-            //так, как первое, что мы получаем это всего текстовые данные, т.е. заголовки запросов, то здесь производим заполнение данных по пользователю этим устройством
-            sessionManager.addRequestToSession(clientSessionId,requestId);
+
+           //так, как первое, что мы получаем это всего текстовые данные, т.е. заголовки запросов, то здесь производим заполнение данных по пользователю этим устройством
+           //проследить за освобождением ресурса после отправки ответа(и бинарного по этому же idзапроса)
+            usersSessionManager.addRequestToSession(clientSessionId,requestId);
 
             // Извлекаем метод (GET или POST)
             String method = message.split(" ")[0];
@@ -216,7 +211,7 @@ public class BusinessLogicLayer {
             {
                 // Создаём поток для POST-запроса //т.к. текстовое сообщение с заголовком по идее должно прийти первым...
                 //requestId у них одинаковые
-                WebSocketInputStream inputStream = createOrGetInputStream(clientSessionId,requestId);
+                WebSocketInputStream inputStream = usersSessionManager.createOrGetInputStream(requestId);
                 UtilsLayer.logClient(inputStream.toString());
 
 
@@ -268,7 +263,7 @@ public class BusinessLogicLayer {
 protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies,String requestId, WebSocketInputStream inputStream) {
     try {
         //создаём соединение с локальным сервером
-        HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies);
+        HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies,requestId);
 
         // Потоковая передача данных
         try (OutputStream os = connection.getOutputStream()) {
@@ -299,7 +294,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
 
         //  ВОТ ЗДЕСЬ ПОДУМАТЬ НА СЧЁТ СЖАТИЯ РАСЖАТИЯ. НЕ ПОЛУЧИТСЯ ЛИ НАХЛЁСТ. Т.К. ТЕЛО POST У МЕНЯ СЖИМАЕТСЯ ПО СОБСТВЕННОЙ ЛОГИКЕ НА ПРОКСИ
 
-        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpUtils.isCompressContent(responseHeaders)) {
+        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpUtils.isCompressContent(responseHeaders,requestId)) {
 //        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isGzipped(responseHeaders)) {
             StringBuilder bodyBuilder = new StringBuilder();
             try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
@@ -331,13 +326,15 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
 
 
     // Фильтруем заголовки если не поддерживает сжатие локальный сервер
-    protected String[] updateHeadersGzip(String requestWithCookies) {
+    protected String[] updateHeadersGzip(String requestWithCookies, String requestId) {
         Set<String> headersToRemove = new HashSet<>(Arrays.asList("accept-encoding", "Another-Header"));
         String[] headers = requestWithCookies.split("\r\n");
 
 //        if (!UtilsLayer.MY_CONFIG.isLocalhostSupportGzip()) {
+        UsersSessionManager.UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
 
-        if (!HttpUtils.getDevice().getLocalservWithCompress()) {
+        if (!userSession.getLocServWithCompress()) {
+//        if (!HttpUtils.getDevice().getLocalservWithCompress()) {
             return Arrays.stream(headers)
                     .filter(header -> !headersToRemove.contains(header.split(":")[0].trim()))
                     .toArray(String[]::new);
@@ -347,7 +344,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
     }
 
     //устанавливаем заголовки соединения согласно данным
-    protected HttpURLConnection createLocalWebConnection(String resourcePath, String method, String requestWithCookies) throws IOException {
+    protected HttpURLConnection createLocalWebConnection(String resourcePath, String method, String requestWithCookies, String requestId) throws IOException {
 
         URL url = new URL(UtilsLayer.MY_CONFIG.getLOCALHOSTURL()+resourcePath);
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
@@ -359,7 +356,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
         }
 
         // Устанавливаем в connection заголовки(от прокси) полученные с параметрами при вызове этого метода
-        String[] headers = updateHeadersGzip(requestWithCookies);
+        String[] headers = updateHeadersGzip(requestWithCookies, requestId);
         for (String header : headers) {
             if (header.contains(":")) {
                 String[] keyValue = header.split(":", 2);
@@ -375,7 +372,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
     protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies, String requestId) {
         try {
             //создаём соединение с локальным сервером
-            HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies);
+            HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies,requestId);
 
             // Получаем статус-код
             int statusCode = connection.getResponseCode();
@@ -393,7 +390,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
             String contentType = responseHeaders.get("Content-Type");
             // Обрабатываем ответ в зависимости от типа контента
 
-            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpUtils.isCompressContent(responseHeaders)) {
+            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpUtils.isCompressContent(responseHeaders,requestId)) {
 //            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpResponse.isGzipped(responseHeaders)) {
 //            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
                 // Текстовые данные (HTML, CSS, JS)

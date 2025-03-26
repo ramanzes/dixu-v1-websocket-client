@@ -5,6 +5,7 @@ import utils.UtilsLayer;
 
 import javax.websocket.Session;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -18,7 +19,7 @@ public class ThisDevice {
     //какие методы сжатия поддерживаются локальным сервером на основе запроса с браузера пользвателя
     private Map<String,Set<String>> userMethodCompress = new HashMap<>();
 
-    private ThisDevice device = ThisDevice.getInstance();
+    private ThisDevice device; //= ThisDevice.getInstance();
 
     public ThisDevice getDevice() {
         return this.device;
@@ -30,7 +31,7 @@ public class ThisDevice {
     // Поддерживается ли сжатие на локальном сервере
     private Boolean localservWithCompress = false;
     // Методы сжатия
-    private Set<String> methodCompress = null;
+    private Set<String> methodCompress = new HashSet<>();
 
     // Приватный конструктор
     private ThisDevice() {
@@ -62,12 +63,10 @@ public class ThisDevice {
         return id;
     }
 
-//    public Session getSession() {
-//        return session;
-//    }
 
     public Boolean getLocalservWithCompress() {
-       return this.localservWithCompress = !getMethodCompress().isEmpty();
+
+        return this.localservWithCompress = !getMethodCompress().isEmpty();
     }
 
     public Set<String> getMethodCompress() {

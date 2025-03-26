@@ -1,17 +1,33 @@
 package repository;
 
+import websocket.WebSocketInputStream;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 
 //класс для отслеживания какому именно пользователю по его id сессии принадлежат запросы
-public class SessionManager {
+public class UsersSessionManager {
     private Map<String, Set<String>> sessionMap; // Хранит sessionId и соответствующие requestId
     private Map<String, String> requestToSessionMap; // Хранит соответствие requestId и sessionId
 
+    private static UsersSessionManager instance;
 
+    // Статический метод для получения экземпляра класса
+    public static UsersSessionManager getInstance() {
+        if (instance == null) {
+            instance = new UsersSessionManager();
+        }
+        return instance;
+    }
+
+
+    // хранилище потоков для каждого запроса в основном используется в POST когда с запросом приходит и тело
+    //если запросов будет миллионы... лучше разграничить и по idsession
+    private final Map<String,Map <String, WebSocketInputStream>> inputSessionStreamMap = new ConcurrentHashMap<>();
 
     //по idSession храним данные в объекте по этой сессии
     private Map<String, UserSession> usersSessionMap = new HashMap<>();
@@ -19,11 +35,16 @@ public class SessionManager {
     private Map<String, UserSession> getUsersSessionMap() {
         return usersSessionMap;
     }
-    public UserSession getUserSession(String sessionId){
+
+    protected UserSession getUserSessionBySessionId(String sessionId){
         return getUsersSessionMap().get(sessionId);
     }
 
-    public SessionManager() {
+    public UserSession getUserSessionByRequestId(String requestId){
+        return getUserSessionBySessionId(getSessionIdByRequestId(requestId));
+    }
+
+    private UsersSessionManager() {
         sessionMap = new HashMap<>();
         requestToSessionMap = new HashMap<>();
     }
@@ -35,15 +56,21 @@ public class SessionManager {
         usersSessionMap.put(idSession,new UserSession(idSession));
     }
 
+
+
     // Удаление requestId из сессии
-    public void removeRequestFromSession(String idSession, String requestId) {
-        Set<String> requestIds = sessionMap.get(idSession);
+    public void removeRequestFromSession(String requestId) {
+
+
+
+        String sessionId = getSessionIdByRequestId(requestId);
+        Set<String> requestIds = sessionMap.get(sessionId);
         if (requestIds != null) {
             requestIds.remove(requestId);
             requestToSessionMap.remove(requestId); // Удаляем соответствие requestId и sessionId
             // Если множество пустое, можно удалить сессию
             if (requestIds.isEmpty()) {
-                sessionMap.remove(idSession);
+                sessionMap.remove(sessionId);
             }
         }
     }
@@ -63,6 +90,29 @@ public class SessionManager {
     public String getSessionIdByRequestId(String requestId) {
         return requestToSessionMap.get(requestId);
     }
+
+
+
+
+
+    // Метод для создания или получения созданного ранее потока InputStream по requestId
+    public WebSocketInputStream createOrGetInputStream(String requestId) {
+        String sessionId = getSessionIdByRequestId(requestId);
+        WebSocketInputStream inputStream = inputSessionStreamMap.get(sessionId).get(requestId);
+        if (inputStream==null) {
+            inputStream = new WebSocketInputStream();
+
+            Map <String,WebSocketInputStream> tempMap = new HashMap<>();
+            tempMap.put(requestId,inputStream);
+
+            inputSessionStreamMap.put(sessionId,tempMap);
+        }
+        return inputStream;
+    }
+
+
+
+
 
 
     public class UserSession {
