@@ -63,7 +63,7 @@ public class BusinessLogicLayer {
             json.put(key, value);
         }
 
-        json.remove("X-Request-Id"); // Удаляем чтобы не дублировалось
+//        json.remove("X-Request-Id"); // Удаляем чтобы не дублировалось !!! закоментил т.к. это можно делать не здесь а здесь updateHeadersGzip
 
         StringBuilder headers = new StringBuilder();
         for (String key : json.keySet()) {
@@ -195,12 +195,14 @@ public class BusinessLogicLayer {
             final String finalResourcePath = resourcePath; // Создаем новую переменную final
             UtilsLayer.logClient("resourcePath = " + resourcePath, true);
 
-            // Формируем URL для локального сервера
+        // Формируем URL для локального сервера
             String localServerUrl = UtilsLayer.MY_CONFIG.getLOCALHOSTURL() + resourcePath;
             UtilsLayer.logClient("localServerUrl = " + localServerUrl, true);
 
-            // Обеспечиваем непрерывную сохранность значений в заголовках, в том числе и кук
+        // получаем из сообщения от прокси заголовки, чтобы проксировать их на локальный сервер
             String updateHeaders = parseHeadersToJson(message);
+            //в заголовках мы убрали поле requestId// но sessionId пока не трогали !!!! проверить зачем убрали
+
             String requestWithCookies = method + " " + resourcePath + " HTTP/1.1\r\n"
                     + updateHeaders
                     + "\r\n"; // Пустая строка в конце заголовков
@@ -247,7 +249,7 @@ public class BusinessLogicLayer {
             }
             //либо если GET никаких потоков там быть не может в запросе
             else {
-                // Для GET-запросов проксируем только заголовки
+                // Для GET-запросов проксируем заголовки / тело ответа в объекте httpResponse
                 httpResponse  = fetchResourceFromLocalServer(resourcePath, method, requestWithCookies, requestId);
                 if (httpResponse != null) {
                     httpResponse.sendResponseToProxy(session, requestId);
@@ -260,7 +262,7 @@ public class BusinessLogicLayer {
 
 
 // для POST запросов
-protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies,String requestId, WebSocketInputStream inputStream) {
+protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies, String requestId, WebSocketInputStream inputStream) {
     try {
         //создаём соединение с локальным сервером
         HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies,requestId);
@@ -285,6 +287,10 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
 
         // Получаем ответ
         int statusCode = connection.getResponseCode();
+
+        // Извлекаем requestUrl из соединения
+        String requestUrl = connection.getURL().toString(); // Получаем полный URL с query параметрами
+
         Map<String, String> responseHeaders = new HashMap<>();
         for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
             if (entry.getKey() != null) {
@@ -292,7 +298,12 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
             }
         }
 
+
+        // Добавляем новый заголовок с requestUrl
+        responseHeaders.put("X-Request-URL: ",requestUrl);
+
         //  ВОТ ЗДЕСЬ ПОДУМАТЬ НА СЧЁТ СЖАТИЯ РАСЖАТИЯ. НЕ ПОЛУЧИТСЯ ЛИ НАХЛЁСТ. Т.К. ТЕЛО POST У МЕНЯ СЖИМАЕТСЯ ПО СОБСТВЕННОЙ ЛОГИКЕ НА ПРОКСИ
+        //обычно пост данные отправляются уже после получения первого ответа, т.е. только после понимания о методах сжатия...
 
         if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpUtils.isCompressContent(responseHeaders,requestId)) {
 //        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isGzipped(responseHeaders)) {
@@ -333,14 +344,20 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
 //        if (!UtilsLayer.MY_CONFIG.isLocalhostSupportGzip()) {
         UsersSessionManager.UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
 
-        if (!userSession.getLocServWithCompress()) {
+
+        //только если были установлены изменения, только после первой проверки параметров локального сервера на этом поприще
+        // !!!! внимание когда следует сбросить этот флаг.!!!!!!!!!!!!!!!!!! разобраться
+        // зачем я вообще удаляю этот заголовок, локальный сервер САМ УДАЛИТ если не поддерживает при ответе!!!!!!!!!!!
+//        boolean flag = userSession.isItIsHasChange();
+        boolean flag = false;
+            if (!userSession.getLocServWithCompress() && flag) {
 //        if (!HttpUtils.getDevice().getLocalservWithCompress()) {
-            return Arrays.stream(headers)
-                    .filter(header -> !headersToRemove.contains(header.split(":")[0].trim()))
-                    .toArray(String[]::new);
-        } else {
-            return headers;
-        }
+                return Arrays.stream(headers)
+                        .filter(header -> !headersToRemove.contains(header.split(":")[0].trim()))
+                        .toArray(String[]::new);
+            } else {
+                return headers;
+            }
     }
 
     //устанавливаем заголовки соединения согласно данным
@@ -355,8 +372,10 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
             connection.setDoOutput(true); // Разрешаем запись данных
         }
 
+
         // Устанавливаем в connection заголовки(от прокси) полученные с параметрами при вызове этого метода
         String[] headers = updateHeadersGzip(requestWithCookies, requestId);
+
         for (String header : headers) {
             if (header.contains(":")) {
                 String[] keyValue = header.split(":", 2);
@@ -387,6 +406,8 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
                 }
             }
 
+
+//??? куда здесь деваются поля кук и других заголовков после ответа
             String contentType = responseHeaders.get("Content-Type");
             // Обрабатываем ответ в зависимости от типа контента
 
@@ -401,6 +422,14 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
                         bodyBuilder.append(inputLine).append("\n");
                     }
                 }
+
+// !!!     в общем здесь нужно принудительно сжимать данные по протоколу сжатия установленному между клиентом и прокси
+// GZIP, раз локальный сервер не поддерживает сжатие
+// или лучше будет в этом случае на серверной стороне(это видно и здесь из запросов) сразу определять какие методы сжатия допустимы на запрашивающего пользователя и работать
+//по этому методу сжатия если gzip например у него не поддерживается, а поддерживается другой. во всех остальных случаях gzip
+
+
+//!!! при этом из этого метода нужно сделать только один return сжатых данных
                 return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
             } else {
                 // Бинарные данные (сжатые данные, или изображения. Или не html,css, а шрифты и т.д.)

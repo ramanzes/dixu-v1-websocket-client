@@ -117,6 +117,8 @@ public class HttpUtils {
                         .anyMatch(encoding -> value.toLowerCase().contains(encoding));
             }
 
+            userSession.setLocServWithCompress(result[0]);
+
             if (!userSession.getLocServWithCompress()){
                 //поддерживается ли вообще сжатие для методов этого пользовательского браузера
                 if (key.toLowerCase().contains("accept-encoding")) {

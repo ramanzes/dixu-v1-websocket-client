@@ -1,6 +1,7 @@
 package services;
 
 import com.google.gson.JsonObject;
+import repository.UsersSessionManager;
 import utils.HttpUtils;
 import utils.UtilsLayer;
 
@@ -8,6 +9,8 @@ import javax.websocket.Session;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -82,9 +85,6 @@ import java.util.regex.Pattern;
             UtilsLayer.logClient("Контент тип ресурса определены как Текстовые данные? = ["+isTextResponse+"]", true);
             return isTextResponse;
         }
-
-
-
 
 
         //здесь и заголовки и данные едины для текстовых сообщений. для бинарных этим методом мы отправляем только заголовки. связать их можно будет только по requestId
@@ -215,15 +215,78 @@ import java.util.regex.Pattern;
         }
 
 
+        // Если URL найден, извлекаем из него относительный путь
+        public String getPartUrl(String fullUrl) {
+
+            String relativePath = "";
+            if (fullUrl != null) {
+                try {
+                    URL url = new URL(fullUrl);
+                    relativePath = url.getPath(); // Получаем только путь без домена
+
+                    // Добавляем query параметры, если они есть
+                    if (url.getQuery() != null && !url.getQuery().isEmpty()) {
+                        relativePath += "?" + url.getQuery();
+                    }
+                } catch (MalformedURLException e) {
+                    // Обработка ошибки
+                    System.err.println("Неверный формат URL: " + e.getMessage());
+                }
+            }
+            return relativePath;
+        }
+private final StringBuilder requestHeaderBuild(){
+    StringBuilder responseBuilder = new StringBuilder();
+
+    // Извлекаем относительный путь из заголовка X-Request-URL
+
+
+    String fullUrl = null;
+
+    // Ищем заголовок X-Request-URL в наших заголовках
+    for (Map.Entry<String, String> header : getHeaders().entrySet()) {
+        if (header.getKey().equals("X-Request-URL: ")) {
+            fullUrl = header.getValue();
+            break;
+        }
+    }
+
+    String relativePath = getPartUrl(fullUrl);
+
+    // Формируем строку HTTP-статуса с относительным путем
+    responseBuilder.append("HTTP/1.1 ")
+            .append(relativePath)
+            .append(" ")
+            .append(getStatusCode())
+            .append(" OK\r\n");
+
+    // Добавляем все заголовки, кроме X-Request-URL (его уже использовали)
+    for (Map.Entry<String, String> header : getHeaders().entrySet()) {
+//        if (!header.getKey().equals("X-Request-URL: ")) {
+            responseBuilder.append(header.getKey())
+                    .append(": ")
+                    .append(header.getValue())
+                    .append("\r\n");
+//        }
+    }
+
+
+    responseBuilder.append("\r\n");
+    return responseBuilder;
+}
+
 
 protected void sendResponseToProxy(Session session, String requestId) {
             try {
-                StringBuilder responseBuilder = new StringBuilder();
-                responseBuilder.append("HTTP/1.1 ").append(getStatusCode()).append(" OK\r\n");
-                for (Map.Entry<String, String> header : getHeaders().entrySet()) {
-                    responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
-                }
-                responseBuilder.append("\r\n");
+//                StringBuilder responseBuilder = new StringBuilder();
+//                responseBuilder.append("HTTP/1.1 ").append(getStatusCode()).append(" OK\r\n");
+//                for (Map.Entry<String, String> header : getHeaders().entrySet()) {
+//                    responseBuilder.append(header.getKey()).append(": ").append(header.getValue()).append("\r\n");
+//                }
+//                responseBuilder.append("\r\n");
+
+                //!!!!! изменяем заголовки
+                StringBuilder responseBuilder = requestHeaderBuild();
 
 // если локальный сервер поддерживает сжатие, то он уже сжал нужные данные
 //!!!!!   вот здесь нужно принимать решение сжимать ли(по размеру контента) текстовые данные для прокси или нет.
@@ -240,7 +303,8 @@ protected void sendResponseToProxy(Session session, String requestId) {
                 }
                 //!!! тут добавить логику если локальный сервер не может сжимать данные то мы должны сами за него сжать их если это необходимо
                 else {
-                    //отправляем сжатые или бинарные данные связь по requestId на стороне сервера
+                    //двойная отправка по очереди сообщений на прокси
+                    //отправляем текстом заголовки, а затем сжатые или бинарные данные. связь по requestId на стороне сервера
                     sendTextMessage(session, requestId, responseBuilder.toString());
                     byte[] data = (byte[]) getBody();
                     //отправляем данные для этих заголовков
@@ -249,6 +313,9 @@ protected void sendResponseToProxy(Session session, String requestId) {
             } catch (Exception e) {
                 UtilsLayer.logClient("Ошибка при отправке ответа для requestId [" + requestId + "]: " + e.getMessage());
                 e.printStackTrace();
+            } finally {
+                //после отправки освобождаем место в памяти от отправленных запросов
+                UsersSessionManager.getInstance().removeRequestFromSession(requestId);
             }
         }
 

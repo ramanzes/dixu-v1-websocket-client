@@ -1,5 +1,7 @@
 package repository;
 
+import utils.UtilsLayer;
+import utils.exceptions.MyOtherExceptions;
 import websocket.WebSocketInputStream;
 
 import java.util.HashMap;
@@ -11,8 +13,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 //класс для отслеживания какому именно пользователю по его id сессии принадлежат запросы
 public class UsersSessionManager {
-    private Map<String, Set<String>> sessionMap; // Хранит sessionId и соответствующие requestId
-    private Map<String, String> requestToSessionMap; // Хранит соответствие requestId и sessionId
+    private ConcurrentHashMap<String, Set<String>> sessionMap; // Хранит sessionId и соответствующие requestId
+    private ConcurrentHashMap<String, String> requestToSessionMap; // Хранит соответствие requestId и sessionId
 
     private static UsersSessionManager instance;
 
@@ -27,12 +29,12 @@ public class UsersSessionManager {
 
     // хранилище потоков для каждого запроса в основном используется в POST когда с запросом приходит и тело
     //если запросов будет миллионы... лучше разграничить и по idsession
-    private final Map<String,Map <String, WebSocketInputStream>> inputSessionStreamMap = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String,ConcurrentHashMap <String, WebSocketInputStream>> inputSessionStreamMap = new ConcurrentHashMap<>();
 
     //по idSession храним данные в объекте по этой сессии
-    private Map<String, UserSession> usersSessionMap = new HashMap<>();
+    private ConcurrentHashMap<String, UserSession> usersSessionMap = new ConcurrentHashMap<>();
 
-    private Map<String, UserSession> getUsersSessionMap() {
+    private ConcurrentHashMap<String, UserSession> getUsersSessionMap() {
         return usersSessionMap;
     }
 
@@ -45,8 +47,8 @@ public class UsersSessionManager {
     }
 
     private UsersSessionManager() {
-        sessionMap = new HashMap<>();
-        requestToSessionMap = new HashMap<>();
+        sessionMap = new ConcurrentHashMap<>();
+        requestToSessionMap = new ConcurrentHashMap<>();
     }
 
     // Добавление requestId к сессии
@@ -59,12 +61,14 @@ public class UsersSessionManager {
 
 
     // Удаление requestId из сессии
+    // !!! ?? подумать зачем мне вообще очередь запросов если я каждый раз работаю с одним запросом? но для каждой сессии...
     public void removeRequestFromSession(String requestId) {
 
 
 
         String sessionId = getSessionIdByRequestId(requestId);
         Set<String> requestIds = sessionMap.get(sessionId);
+        ConcurrentHashMap<String,WebSocketInputStream> thisInputStream = inputSessionStreamMap.get(sessionId);
         if (requestIds != null) {
             requestIds.remove(requestId);
             requestToSessionMap.remove(requestId); // Удаляем соответствие requestId и sessionId
@@ -72,6 +76,15 @@ public class UsersSessionManager {
             if (requestIds.isEmpty()) {
                 sessionMap.remove(sessionId);
             }
+
+//            //КОГДА МОЖНО УДАЛЯТЬ ПОТОК ИЗ ОЧЕРЕДИ?
+//            if (!thisInputStream.isEmpty())
+            try{
+               thisInputStream.remove(requestId);
+            }catch (RuntimeException e){
+                UtilsLayer.logClient(" ошибки при освобождении данных о потоке "+e);
+            }
+
         }
     }
 
@@ -98,11 +111,19 @@ public class UsersSessionManager {
     // Метод для создания или получения созданного ранее потока InputStream по requestId
     public WebSocketInputStream createOrGetInputStream(String requestId) {
         String sessionId = getSessionIdByRequestId(requestId);
-        WebSocketInputStream inputStream = inputSessionStreamMap.get(sessionId).get(requestId);
+
+        WebSocketInputStream inputStream = null;
+        try {
+            if (inputSessionStreamMap.size()>0) inputStream = inputSessionStreamMap.get(sessionId).get(requestId);
+        }catch (MyOtherExceptions e){
+            UtilsLayer.logClient(""+e);
+        }
+
         if (inputStream==null) {
             inputStream = new WebSocketInputStream();
 
-            Map <String,WebSocketInputStream> tempMap = new HashMap<>();
+            ConcurrentHashMap <String,WebSocketInputStream> tempMap = new ConcurrentHashMap<>();
+
             tempMap.put(requestId,inputStream);
 
             inputSessionStreamMap.put(sessionId,tempMap);
@@ -123,6 +144,10 @@ public class UsersSessionManager {
         //для случая когда локальный сервер на устройстве например обновил свой бэкэнд, а сессия между прокси и пользователем всё та же...
 
         private boolean itIsHasChange = false;
+
+        public boolean isItIsHasChange() {
+            return itIsHasChange;
+        }
 
         //поддерживает ли локальный сервер, такие как у пользовательского клиента, методы сжатия
         private boolean locServWithCompress = false;
