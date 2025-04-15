@@ -242,23 +242,24 @@ private final StringBuilder requestHeaderBuild(){
 
 
     String fullUrl = null;
+//
+//    // Ищем заголовок X-Request-URL в наших заголовках
+//    for (Map.Entry<String, String> header : getHeaders().entrySet()) {
+//        if (header.getKey().equals("X-Request-URL: ")) {
+//            fullUrl = header.getValue();
+//            break;
+//        }
+//    }
 
-    // Ищем заголовок X-Request-URL в наших заголовках
-    for (Map.Entry<String, String> header : getHeaders().entrySet()) {
-        if (header.getKey().equals("X-Request-URL: ")) {
-            fullUrl = header.getValue();
-            break;
-        }
-    }
-
-    String relativePath = getPartUrl(fullUrl);
-
-    // Формируем строку HTTP-статуса с относительным путем
-    responseBuilder.append("HTTP/1.1 ")
-            .append(relativePath)
-            .append(" ")
-            .append(getStatusCode())
-            .append(" OK\r\n");
+//    String relativePath = getPartUrl(fullUrl);
+    String snull = getValFromResponseHead("snull");
+//    // Формируем строку HTTP-статуса с относительным путем
+//    responseBuilder.append("HTTP/1.1 ")
+////            .append(relativePath)
+//            .append(" ")
+//            .append(getStatusCode())
+//            .append(" OK\r\n");
+    responseBuilder.append(snull+" \r\n");
 
     // Добавляем все заголовки, кроме X-Request-URL (его уже использовали)
     for (Map.Entry<String, String> header : getHeaders().entrySet()) {
@@ -275,6 +276,15 @@ private final StringBuilder requestHeaderBuild(){
     return responseBuilder;
 }
 
+private String getValFromResponseHead(String key) {
+    // Ищем заголовок X-Request-URL в наших заголовках
+    for (Map.Entry<String, String> header : getHeaders().entrySet()) {
+        if (header.getKey().equals(key)) {
+            return header.getValue();
+        }
+    }
+    return "";
+}
 
 protected void sendResponseToProxy(Session session, String requestId) {
             try {
@@ -315,6 +325,8 @@ protected void sendResponseToProxy(Session session, String requestId) {
                 e.printStackTrace();
             } finally {
                 //после отправки освобождаем место в памяти от отправленных запросов
+
+                // !!! но этот поток создаётся только для POST запросов при приёме больших данных например
                 UsersSessionManager.getInstance().removeRequestFromSession(requestId);
             }
         }

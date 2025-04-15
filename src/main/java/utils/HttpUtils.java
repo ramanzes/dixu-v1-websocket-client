@@ -1,6 +1,7 @@
 package utils;
 
 import repository.ThisDevice;
+import repository.UserSession;
 import repository.UsersSessionManager;
 
 import java.net.HttpURLConnection;
@@ -106,7 +107,7 @@ public class HttpUtils {
 //           UtilsLayer.logClient(key+"  "+value);
 //        });
         UsersSessionManager usersSessionManager = UsersSessionManager.getInstance();
-        UsersSessionManager.UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
+        UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
 
 
 //        ThisDevice device = ThisDevice.getInstance();

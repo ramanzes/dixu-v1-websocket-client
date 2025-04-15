@@ -2,6 +2,7 @@ package services;
 //import com.google.gson.JsonObject;
 //import netscape.javascript.JSObject;
 import org.json.JSONObject;
+import repository.UserSession;
 import repository.UsersSessionManager;
 import utils.HttpUtils;
 import utils.UtilsLayer;
@@ -95,7 +96,7 @@ public class BusinessLogicLayer {
         byte[] chunkData = Arrays.copyOfRange(data, 1 + requestIdLength, data.length);
 
 //        String sessionId = sessionManager.getSessionIdByRequestId(requestId);
-        UsersSessionManager.UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
+        UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
 
         //здесь код метода когда мы сжимаем вручную на прокси, формируя свои пакеты в сокете, по своему протоколу, где первые флаги это флаг сжатия и idзапроса
         //!!! это будет лишним если между пользователем и прокси будет настроено сжатие по стандартному протоколу.
@@ -267,6 +268,8 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
         //создаём соединение с локальным сервером
         HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies,requestId);
 
+        // Отключаем автоматический редирект
+        connection.setInstanceFollowRedirects(false);  // <-- Ключевая настройка!
         // Потоковая передача данных
         try (OutputStream os = connection.getOutputStream()) {
             byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
@@ -292,11 +295,24 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
         String requestUrl = connection.getURL().toString(); // Получаем полный URL с query параметрами
 
         Map<String, String> responseHeaders = new HashMap<>();
+//        for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
+//            if (entry.getKey() != null) {
+//                responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+//            }
+//        }
+//
+
         for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
-            if (entry.getKey() != null) {
+            if (entry.getKey() != null)
                 responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
-            }
+            else
+                responseHeaders.put("snull", String.join("; ", entry.getValue()));
+            if (HttpRequest.isHtmlPure(resourcePath))
+                UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
         }
+
+
+
 
 
         // Добавляем новый заголовок с requestUrl
@@ -342,7 +358,7 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
         String[] headers = requestWithCookies.split("\r\n");
 
 //        if (!UtilsLayer.MY_CONFIG.isLocalhostSupportGzip()) {
-        UsersSessionManager.UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
+       UserSession userSession = usersSessionManager.getUserSessionByRequestId(requestId);
 
 
         //только если были установлены изменения, только после первой проверки параметров локального сервера на этом поприще
@@ -390,20 +406,31 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
     //Для GET запросов
     protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies, String requestId) {
         try {
+
             //создаём соединение с локальным сервером
             HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies,requestId);
 
+            // Отключаем автоматический редирект
+            connection.setInstanceFollowRedirects(false);  // <-- Ключевая настройка!
+
             // Получаем статус-код
             int statusCode = connection.getResponseCode();
+            String response = connection.getResponseMessage();
+//            connection.getHeaderField(0);
 
             // Получаем заголовки ответа
             Map<String, String> responseHeaders = new HashMap<>();
+
+
             for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
-                if (entry.getKey() != null) {
-                    responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+//                if (entry.getKey() != null) {
+                    if (entry.getKey() != null)
+                        responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+                    else
+                        responseHeaders.put("snull", String.join("; ", entry.getValue()));
                     if (HttpRequest.isHtmlPure(resourcePath))
                         UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
-                }
+//                } else entry.set
             }
 
 
