@@ -11,7 +11,7 @@ import java.net.URL;
 import java.util.Properties;
 
 public class MyConfig {
-    private String DEVICEID, IPWS, PORTWS, LOCALWEBPORT, LOCALWEBPORTSSL, LOCALHOSTURL, LOCALHOMEURL;
+    private String DEVICEID, IPWS, PORTWS, LOCALWEBPORT, LOCALWEBPORTSSL, LOCALHOSTURL, LOCALHOMEURL, AUTH_TOKEN;
 //    private boolean localhostSupportGzip;
     public boolean DEBUG = false;
 
@@ -44,6 +44,11 @@ public class MyConfig {
     public String getLOCALHOSTURL() {
         if (this.getLOCALHOMEURL().isEmpty()) return "http://" + LOCALHOSTURL + ":" + getLOCALWEBPORT();
         else return "http://" + LOCALHOSTURL + ":" + getLOCALWEBPORT()+"/"+getLOCALHOMEURL();
+    }
+
+    // New getters and setters for authentication token
+    public String getAUTH_TOKEN() {
+        return AUTH_TOKEN;
     }
 
     public String getLOCALHOSTURLSSL() {
@@ -80,6 +85,8 @@ public class MyConfig {
             this.LOCALWEBPORTSSL = properties.getProperty("LOCALWEBPORTSSL");
             this.LOCALHOSTURL = properties.getProperty("LOCALHOSTURL");
             this.LOCALHOMEURL = properties.getProperty("LOCALHOMEURL");
+
+            this.AUTH_TOKEN = properties.getProperty("AUTH_TOKEN");
 
            //мне нужно понимание поддерживает ли локальный сервер сжатие по методам конкретного пользователя и его браузера. т.е. мне нужно это делать для каждого запроса. а не так
 //            this.localhostSupportGzip = HttpUtils.isGzipSupported(getLOCALHOSTURL());

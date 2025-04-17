@@ -84,7 +84,6 @@ public class HttpUtils {
     }
 
 
-
     public static boolean isCompressAccept(Map<String, String> responseHeaders,String requestId){
         return isCompressed(responseHeaders,requestId)[1];
     }
