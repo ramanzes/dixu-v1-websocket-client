@@ -106,7 +106,10 @@ public class BusinessLogicLayer {
         // когда они будут выбраны нам нужно их передать сюда на устройство для этой сессии пользователя
         // после этого нам в первом ответе для пользователя от прокси, нужно вернуть информацию о поддерживаемых методах для этой sessionID и на прокси, после чего обмен будет идти по стандартному протоколу
 
-        if (isGzip && !last) {
+// !!! вот тут не понял, зачем !last в условии. что последний не распаковываем?
+//        if (isGzip && !last) {
+
+            if (isGzip ) {
             UtilsLayer.logClient("получено байт данных до распаковки "+String.valueOf(chunkData.length), true);
             //если локальный сервер не поддерживает сжатие, распаковываем
 //            if (!HttpUtils.MY_CONFIG.isLocalhostSupportGzip())
@@ -145,7 +148,9 @@ public class BusinessLogicLayer {
     public void finishStream(String requestId) {
 
         WebSocketInputStream inputStream =  usersSessionManager.createOrGetInputStream(requestId);
+
         if (inputStream != null) {
+            inputStream.signalProcessingComplete();
             inputStream.close(); // Сигнализируем о завершении потока
             usersSessionManager.removeRequestFromSession(requestId);
 //            inputStreamMap.remove(requestId); // Удаляем поток из хранилища
@@ -168,6 +173,7 @@ public class BusinessLogicLayer {
 
 
 // Событие при получении сообщения с прокси-сервера по сокету
+    //обычные запросы http проксируются сюда с прокси таким образом
     public void onMessage(String message, Session session) throws IOException {
         UtilsLayer.logClient("Received message: " + message, true);
 
@@ -213,7 +219,7 @@ public class BusinessLogicLayer {
             if (message.startsWith("POST"))
             {
                 // Создаём поток для POST-запроса //т.к. текстовое сообщение с заголовком по идее должно прийти первым...
-                //requestId у них одинаковые
+                //requestId у них одинаковые// в потоке же мы получаем бинарные данные созданный в onBinaryMessage
                 WebSocketInputStream inputStream = usersSessionManager.createOrGetInputStream(requestId);
                 UtilsLayer.logClient(inputStream.toString());
 
@@ -233,7 +239,7 @@ public class BusinessLogicLayer {
                         e.printStackTrace();
                     } finally {
                         // Signal that processing is complete
-                        inputStream.signalProcessingComplete();
+//                        inputStream.signalProcessingComplete();
 
                         // Schedule cleanup after a small delay to ensure no more access
                         ScheduledExecutorService executor = Executors.newScheduledThreadPool(1);
@@ -261,95 +267,205 @@ public class BusinessLogicLayer {
         }
     }
 
+    // для POST запросов
+    protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies, String requestId, WebSocketInputStream inputStream) {
+        HttpURLConnection connection = null;
+        try {
+            //создаём соединение с локальным сервером
+            connection = createLocalWebConnection(resourcePath, method, requestWithCookies, requestId);
 
-// для POST запросов
-protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies, String requestId, WebSocketInputStream inputStream) {
-    try {
-        //создаём соединение с локальным сервером
-        HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies,requestId);
+            // Отключаем автоматический редирект
+            connection.setInstanceFollowRedirects(false);  // <-- Ключевая настройка!
 
-        // Отключаем автоматический редирект
-        connection.setInstanceFollowRedirects(false);  // <-- Ключевая настройка!
-        // Потоковая передача данных
-        try (OutputStream os = connection.getOutputStream()) {
-            byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
-            int bytesRead=0;
-            while ((bytesRead = inputStream.myread(buffer)) != -1) {
-                os.write(buffer, 0, bytesRead);
+            // Потоковая передача данных
+            try (OutputStream os = connection.getOutputStream()) {
+                byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
+                int bytesRead = 0;
+                while ((bytesRead = inputStream.myread(buffer)) != -1) {
+                    os.write(buffer, 0, bytesRead);
 
-                // Логирование содержимого буфера (только актуальные данные)
-                UtilsLayer.logClient("Read " + bytesRead + " bytes from the stream");
-                byte[] actualData = Arrays.copyOf(buffer, bytesRead); // Копируем только прочитанные байты
-                UtilsLayer.logClient("Buffer content: ", true);
-                UtilsLayer.logByteToString(actualData);
+                    // Логирование содержимого буфера (только актуальные данные)
+                    UtilsLayer.logClient("Read " + bytesRead + " bytes from the stream");
+                    byte[] actualData = Arrays.copyOf(buffer, bytesRead); // Копируем только прочитанные байты
+                    UtilsLayer.logClient("Buffer content: ", true);
+                    UtilsLayer.logByteToString(actualData);
 
-                os.flush(); // Обеспечиваем немедленную отправку
-                Arrays.fill(buffer, (byte) 0); // Очистка буфера
+                    os.flush(); // Обеспечиваем немедленную отправку
+                    Arrays.fill(buffer, (byte) 0); // Очистка буфера
+                }
+            }
+
+            // Получаем ответ
+            int statusCode = connection.getResponseCode();
+
+            // Извлекаем requestUrl из соединения
+            String requestUrl = connection.getURL().toString(); // Получаем полный URL с query параметрами
+
+            // Получаем заголовки ответа
+            Map<String, String> responseHeaders = new HashMap<>();
+            for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
+                if (entry.getKey() != null)
+                    responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+                else
+                    responseHeaders.put("snull", String.join("; ", entry.getValue()));
+                if (HttpRequest.isHtmlPure(resourcePath))
+                    UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
+            }
+
+            // Добавляем новый заголовок с requestUrl
+            responseHeaders.put("X-Request-URL", requestUrl);
+
+            // Ключевое изменение: используем правильный поток в зависимости от статуса ответа
+            InputStream responseStream;
+            if (statusCode >= 400) {
+                // Для ошибочных статусов используем getErrorStream()
+                responseStream = connection.getErrorStream();
+                // Если поток ошибки пустой, создаем пустой поток
+                if (responseStream == null) {
+                    responseStream = new ByteArrayInputStream(new byte[0]);
+                }
+            } else {
+                // Для успешных статусов используем getInputStream()
+                responseStream = connection.getInputStream();
+            }
+
+            //!!! вот здесь не понял какой ещё поток для ответа после отправки пост запроса?
+
+            String contentType = responseHeaders.get("Content-Type");
+
+            try {
+                if (contentType != null && HttpResponse.isTextResponse(contentType) && !HttpUtils.isCompressContent(responseHeaders, requestId)) {
+                    StringBuilder bodyBuilder = new StringBuilder();
+                    try (BufferedReader in = new BufferedReader(new InputStreamReader(responseStream))) {
+                        String inputLine;
+                        while ((inputLine = in.readLine()) != null) {
+                            bodyBuilder.append(inputLine).append("\n");
+                        }
+                    }
+                    return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
+                } else {
+                    ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+                    try {
+                        byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
+                        int bytesRead;
+                        while ((bytesRead = responseStream.read(buffer)) != -1) {
+                            outputStream.write(buffer, 0, bytesRead);
+                        }
+                    } finally {
+                        responseStream.close();
+                    }
+                    return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
+                }
+            } finally {
+                if (responseStream != null && responseStream != connection.getInputStream() && responseStream != connection.getErrorStream()) {
+                    responseStream.close(); // Закрываем поток, если он был создан нами
+                }
+            }
+        } catch (Exception e) {
+            UtilsLayer.logClient("Ошибка при отправке POST-запроса для requestId [" + requestId + "]: " + e.getMessage());
+            e.printStackTrace();
+
+            // Создаем базовый ответ с ошибкой вместо возврата null
+            Map<String, String> errorHeaders = new HashMap<>();
+            errorHeaders.put("Content-Type", "text/plain; charset=utf-8");
+            return new HttpResponse(500, errorHeaders, "Внутренняя ошибка сервера при POST-запросе: " + e.getMessage());
+        } finally {
+            // Закрываем соединение
+            if (connection != null) {
+                connection.disconnect();
             }
         }
+    }
 
-        // Получаем ответ
-        int statusCode = connection.getResponseCode();
 
-        // Извлекаем requestUrl из соединения
-        String requestUrl = connection.getURL().toString(); // Получаем полный URL с query параметрами
-
-        Map<String, String> responseHeaders = new HashMap<>();
-//        for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
-//            if (entry.getKey() != null) {
-//                responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+//// для POST запросов
+//protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies, String requestId, WebSocketInputStream inputStream) {
+//    try {
+//        //создаём соединение с локальным сервером
+//        HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies,requestId);
+//
+//        // Отключаем автоматический редирект
+//        connection.setInstanceFollowRedirects(false);  // <-- Ключевая настройка!
+//        // Потоковая передача данных
+//        try (OutputStream os = connection.getOutputStream()) {
+//            byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
+//            int bytesRead=0;
+//            while ((bytesRead = inputStream.myread(buffer)) != -1) {
+//                os.write(buffer, 0, bytesRead);
+//
+//                // Логирование содержимого буфера (только актуальные данные)
+//                UtilsLayer.logClient("Read " + bytesRead + " bytes from the stream");
+//                byte[] actualData = Arrays.copyOf(buffer, bytesRead); // Копируем только прочитанные байты
+//                UtilsLayer.logClient("Buffer content: ", true);
+//                UtilsLayer.logByteToString(actualData);
+//
+//                os.flush(); // Обеспечиваем немедленную отправку
+//                Arrays.fill(buffer, (byte) 0); // Очистка буфера
 //            }
 //        }
 //
-
-        for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
-            if (entry.getKey() != null)
-                responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
-            else
-                responseHeaders.put("snull", String.join("; ", entry.getValue()));
-            if (HttpRequest.isHtmlPure(resourcePath))
-                UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
-        }
-
-
-
-
-
-        // Добавляем новый заголовок с requestUrl
-        responseHeaders.put("X-Request-URL: ",requestUrl);
-
-        //  ВОТ ЗДЕСЬ ПОДУМАТЬ НА СЧЁТ СЖАТИЯ РАСЖАТИЯ. НЕ ПОЛУЧИТСЯ ЛИ НАХЛЁСТ. Т.К. ТЕЛО POST У МЕНЯ СЖИМАЕТСЯ ПО СОБСТВЕННОЙ ЛОГИКЕ НА ПРОКСИ
-        //обычно пост данные отправляются уже после получения первого ответа, т.е. только после понимания о методах сжатия...
-
-        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpUtils.isCompressContent(responseHeaders,requestId)) {
-//        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isGzipped(responseHeaders)) {
-            StringBuilder bodyBuilder = new StringBuilder();
-            try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
-                String inputLine;
-                while ((inputLine = in.readLine()) != null) {
-                    bodyBuilder.append(inputLine).append("\n");
-                }
-            }
-            return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
-        } else {
-            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-            try (InputStream responseStream = connection.getInputStream()) {
-                byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
-                int bytesRead;
-                while ((bytesRead = responseStream.read(buffer)) != -1) {
-                    outputStream.write(buffer, 0, bytesRead);
-                }
-            }
-            //возвращаем от локального сервера из потока уже собранное целиком тело ответа
-            //!!! какое ещё тело ответа ???? здесь в потоке мы отправляем данные через пост. тело ответа это просто результат этой операции
-            return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
-        }
-    } catch (Exception e) {
-        UtilsLayer.logClient("Ошибка при отправке POST-запроса для requestId [" + requestId + "]: " + e.getMessage());
-        e.printStackTrace();
-        return null;
-    }
-}
+//        // Получаем ответ
+//        int statusCode = connection.getResponseCode();
+//
+//        // Извлекаем requestUrl из соединения
+//        String requestUrl = connection.getURL().toString(); // Получаем полный URL с query параметрами
+//
+//        Map<String, String> responseHeaders = new HashMap<>();
+////        for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
+////            if (entry.getKey() != null) {
+////                responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+////            }
+////        }
+////
+//
+//        for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
+//            if (entry.getKey() != null)
+//                responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+//            else
+//                responseHeaders.put("snull", String.join("; ", entry.getValue()));
+//            if (HttpRequest.isHtmlPure(resourcePath))
+//                UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
+//        }
+//
+//
+//
+//
+//
+//        // Добавляем новый заголовок с requestUrl
+//        responseHeaders.put("X-Request-URL: ",requestUrl);
+//
+//        //  ВОТ ЗДЕСЬ ПОДУМАТЬ НА СЧЁТ СЖАТИЯ РАСЖАТИЯ. НЕ ПОЛУЧИТСЯ ЛИ НАХЛЁСТ. Т.К. ТЕЛО POST У МЕНЯ СЖИМАЕТСЯ ПО СОБСТВЕННОЙ ЛОГИКЕ НА ПРОКСИ
+//        //обычно пост данные отправляются уже после получения первого ответа, т.е. только после понимания о методах сжатия...
+//
+//        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpUtils.isCompressContent(responseHeaders,requestId)) {
+////        if (HttpResponse.isTextResponse(responseHeaders.get("Content-Type")) && !HttpResponse.isGzipped(responseHeaders)) {
+//            StringBuilder bodyBuilder = new StringBuilder();
+//            try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+//                String inputLine;
+//                while ((inputLine = in.readLine()) != null) {
+//                    bodyBuilder.append(inputLine).append("\n");
+//                }
+//            }
+//            return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
+//        } else {
+//            ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+//            try (InputStream responseStream = connection.getInputStream()) {
+//                byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
+//                int bytesRead;
+//                while ((bytesRead = responseStream.read(buffer)) != -1) {
+//                    outputStream.write(buffer, 0, bytesRead);
+//                }
+//            }
+//            //возвращаем от локального сервера из потока уже собранное целиком тело ответа
+//            //!!! какое ещё тело ответа ???? здесь в потоке мы отправляем данные через пост. тело ответа это просто результат этой операции
+//            return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
+//        }
+//    } catch (Exception e) {
+//        UtilsLayer.logClient("Ошибка при отправке POST-запроса для requestId [" + requestId + "]: " + e.getMessage());
+//        e.printStackTrace();
+//        return null;
+//    }
+//}
 
 
     // Фильтруем заголовки если не поддерживает сжатие локальный сервер
@@ -405,81 +521,164 @@ protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String 
 
     //Для GET запросов
     protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies, String requestId) {
+        HttpURLConnection connection = null;
         try {
-
             //создаём соединение с локальным сервером
-            HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies,requestId);
-
+            connection = createLocalWebConnection(resourcePath, method, requestWithCookies, requestId);
             // Отключаем автоматический редирект
             connection.setInstanceFollowRedirects(false);  // <-- Ключевая настройка!
 
             // Получаем статус-код
             int statusCode = connection.getResponseCode();
             String response = connection.getResponseMessage();
-//            connection.getHeaderField(0);
 
             // Получаем заголовки ответа
             Map<String, String> responseHeaders = new HashMap<>();
-
-
             for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
-//                if (entry.getKey() != null) {
-                    if (entry.getKey() != null)
-                        responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
-                    else
-                        responseHeaders.put("snull", String.join("; ", entry.getValue()));
-                    if (HttpRequest.isHtmlPure(resourcePath))
-                        UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
-//                } else entry.set
+                if (entry.getKey() != null)
+                    responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+                else
+                    responseHeaders.put("snull", String.join("; ", entry.getValue()));
+                if (HttpRequest.isHtmlPure(resourcePath))
+                    UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
             }
 
+            // Ключевое изменение: используем правильный поток в зависимости от статуса ответа
+            InputStream inputStream;
+            if (statusCode >= 405) {
+                // Для ошибочных статусов используем getErrorStream()
+                inputStream = connection.getErrorStream();
+                // Если поток ошибки пустой, создаем пустой поток
+                if (inputStream == null) {
+                    inputStream = new ByteArrayInputStream(new byte[0]);
+                }
+            } else {
+                // Для успешных статусов используем getInputStream()
+                inputStream = connection.getInputStream();
+            }
 
-//??? куда здесь деваются поля кук и других заголовков после ответа
             String contentType = responseHeaders.get("Content-Type");
-            // Обрабатываем ответ в зависимости от типа контента
 
-            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpUtils.isCompressContent(responseHeaders,requestId)) {
-//            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpResponse.isGzipped(responseHeaders)) {
-//            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
+            // Обрабатываем ответ в зависимости от типа контента
+            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpUtils.isCompressContent(responseHeaders, requestId)) {
                 // Текстовые данные (HTML, CSS, JS)
                 StringBuilder bodyBuilder = new StringBuilder();
-                try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+                try (BufferedReader in = new BufferedReader(new InputStreamReader(inputStream))) {
                     String inputLine;
                     while ((inputLine = in.readLine()) != null) {
                         bodyBuilder.append(inputLine).append("\n");
                     }
                 }
-
-// !!!     в общем здесь нужно принудительно сжимать данные по протоколу сжатия установленному между клиентом и прокси
-// GZIP, раз локальный сервер не поддерживает сжатие
-// или лучше будет в этом случае на серверной стороне(это видно и здесь из запросов) сразу определять какие методы сжатия допустимы на запрашивающего пользователя и работать
-//по этому методу сжатия если gzip например у него не поддерживается, а поддерживается другой. во всех остальных случаях gzip
-
-
-//!!! при этом из этого метода нужно сделать только один return сжатых данных
                 return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
             } else {
                 // Бинарные данные (сжатые данные, или изображения. Или не html,css, а шрифты и т.д.)
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-                try (InputStream inputStream = connection.getInputStream()) {
+                try {
                     byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
                     int bytesRead;
                     while ((bytesRead = inputStream.read(buffer)) != -1) {
                         outputStream.write(buffer, 0, bytesRead);
                     }
+                } finally {
+                    inputStream.close();
                 }
-
-// !!!! вот здесь получается лишняя задержка т.е. мы сначала получаем данные с локального сервера на клиента полностью. а только затем проксируем дальше
-
-                //возвращаем от локального сервера из потока уже собранное целиком тело ответа
                 return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
             }
         } catch (Exception e) {
-            UtilsLayer.logClient("Ошибка при отправке GET-запроса для requestId [" + requestId + "]: " + e.getMessage());
+            UtilsLayer.logClient("Ошибка при отправке " + method + "-запроса для requestId [" + requestId + "]: " + e.getMessage());
             e.printStackTrace();
-            return null;
+
+            // Создаем базовый ответ с ошибкой вместо возврата null
+            Map<String, String> errorHeaders = new HashMap<>();
+            errorHeaders.put("Content-Type", "text/plain; charset=utf-8");
+            return new HttpResponse(500, errorHeaders, "Внутренняя ошибка сервера: " + e.getMessage());
+        } finally {
+            // Закрываем соединение
+            if (connection != null) {
+                connection.disconnect();
+            }
         }
     }
+
+
+
+//    //Для GET запросов
+//    protected HttpResponse fetchResourceFromLocalServer(String resourcePath, String method, String requestWithCookies, String requestId) {
+//        try {
+//
+//            //создаём соединение с локальным сервером
+//            HttpURLConnection connection = createLocalWebConnection(resourcePath,method,requestWithCookies,requestId);
+//
+//            // Отключаем автоматический редирект
+//            connection.setInstanceFollowRedirects(false);  // <-- Ключевая настройка!
+//
+//            // Получаем статус-код
+//            int statusCode = connection.getResponseCode();
+//            String response = connection.getResponseMessage();
+////            connection.getHeaderField(0);
+//
+//            // Получаем заголовки ответа
+//            Map<String, String> responseHeaders = new HashMap<>();
+//
+//
+//            for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
+////                if (entry.getKey() != null) {
+//                    if (entry.getKey() != null)
+//                        responseHeaders.put(entry.getKey(), String.join("; ", entry.getValue()));
+//                    else
+//                        responseHeaders.put("snull", String.join("; ", entry.getValue()));
+//                    if (HttpRequest.isHtmlPure(resourcePath))
+//                        UtilsLayer.logClient("responseHeaders=[" + entry.getKey() + "]:{" + entry.getValue() + "}", true);
+////                } else entry.set
+//            }
+//
+//
+////??? куда здесь деваются поля кук и других заголовков после ответа
+//            String contentType = responseHeaders.get("Content-Type");
+//            // Обрабатываем ответ в зависимости от типа контента
+//
+//            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpUtils.isCompressContent(responseHeaders,requestId)) {
+////            if (contentType != null && (HttpResponse.isTextResponse(contentType)) && !HttpResponse.isGzipped(responseHeaders)) {
+////            if (contentType != null && (contentType.startsWith("text/") || contentType.contains("javascript") || contentType.contains("css"))) {
+//                // Текстовые данные (HTML, CSS, JS)
+//                StringBuilder bodyBuilder = new StringBuilder();
+//                try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+//                    String inputLine;
+//                    while ((inputLine = in.readLine()) != null) {
+//                        bodyBuilder.append(inputLine).append("\n");
+//                    }
+//                }
+//
+//// !!!     в общем здесь нужно принудительно сжимать данные по протоколу сжатия установленному между клиентом и прокси
+//// GZIP, раз локальный сервер не поддерживает сжатие
+//// или лучше будет в этом случае на серверной стороне(это видно и здесь из запросов) сразу определять какие методы сжатия допустимы на запрашивающего пользователя и работать
+////по этому методу сжатия если gzip например у него не поддерживается, а поддерживается другой. во всех остальных случаях gzip
+//
+//
+////!!! при этом из этого метода нужно сделать только один return сжатых данных
+//                return new HttpResponse(statusCode, responseHeaders, bodyBuilder.toString());
+//            } else {
+//                // Бинарные данные (сжатые данные, или изображения. Или не html,css, а шрифты и т.д.)
+//                ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+//                try (InputStream inputStream = connection.getInputStream()) {
+//                    byte[] buffer = new byte[UtilsLayer.BUFFER_SIZE];
+//                    int bytesRead;
+//                    while ((bytesRead = inputStream.read(buffer)) != -1) {
+//                        outputStream.write(buffer, 0, bytesRead);
+//                    }
+//                }
+//
+//// !!!! вот здесь получается лишняя задержка т.е. мы сначала получаем данные с локального сервера на клиента полностью. а только затем проксируем дальше
+//
+//                //возвращаем от локального сервера из потока уже собранное целиком тело ответа
+//                return new HttpResponse(statusCode, responseHeaders, outputStream.toByteArray());
+//            }
+//        } catch (Exception e) {
+//            UtilsLayer.logClient("Ошибка при отправке GET-запроса для requestId [" + requestId + "]: " + e.getMessage());
+//            e.printStackTrace();
+//            return null;
+//        }
+//    }
 
 
 

@@ -63,18 +63,18 @@ import java.util.regex.Pattern;
 
 
 
-        public InputStream getBodyAsStream() {
-
-            if (bodyStream != null) {
-                return bodyStream;
-            } else if (body instanceof byte[]) {
-                return new ByteArrayInputStream((byte[]) body);
-            } else if (body instanceof String) {
-                return new ByteArrayInputStream(((String) body).getBytes(StandardCharsets.UTF_8));
-            }
-            return null;
-        }
-
+//        public InputStream getBodyAsStream() {
+//
+//            if (bodyStream != null) {
+//                return bodyStream;
+//            } else if (body instanceof byte[]) {
+//                return new ByteArrayInputStream((byte[]) body);
+//            } else if (body instanceof String) {
+//                return new ByteArrayInputStream(((String) body).getBytes(StandardCharsets.UTF_8));
+//            }
+//            return null;
+//        }
+//
         protected static boolean isTextResponse(String contentType) {
 //            String contentType = this.headers.get("Content-Type");
             // Проверяем, текстовые ли это данные
@@ -327,7 +327,9 @@ protected void sendResponseToProxy(Session session, String requestId) {
                 //после отправки освобождаем место в памяти от отправленных запросов
 
                 // !!! но этот поток создаётся только для POST запросов при приёме больших данных например
-                UsersSessionManager.getInstance().removeRequestFromSession(requestId);
+                UsersSessionManager usersSessionManager=UsersSessionManager.getInstance();
+//                usersSessionManager.
+                usersSessionManager.removeRequestFromSession(requestId);
             }
         }
 

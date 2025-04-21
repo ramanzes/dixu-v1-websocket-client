@@ -31,6 +31,20 @@ public class UsersSessionManager {
     }
 
 
+    /**
+     * Получает карту потоков для сессии без создания новой карты
+     * @param sessionId идентификатор сессии
+     * @return карта потоков для данной сессии или null, если такой сессии нет
+     */
+    public ConcurrentHashMap<String, WebSocketInputStream> getStreamMapForSession(String sessionId) {
+        if (sessionId == null) {
+            return null;
+        }
+        return inputSessionStreamMap.get(sessionId);
+    }
+
+
+
     // хранилище потоков для каждого запроса в основном используется в POST когда с запросом приходит и тело
     //если запросов будет миллионы... лучше разграничить и по idsession
     private final ConcurrentHashMap<String,ConcurrentHashMap <String, WebSocketInputStream>> inputSessionStreamMap = new ConcurrentHashMap<>();
