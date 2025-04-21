@@ -121,4 +121,8 @@ public class WebSocketInputStream extends InputStream {
 //            UtilsLayer.logClient("Added " + data.length + " bytes to the stream");
         }
     }
+
+    public boolean isClosed() {
+        return isClosed;
+    }
 }
