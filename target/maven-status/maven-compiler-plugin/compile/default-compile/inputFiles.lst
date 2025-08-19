@@ -1,1 +1,12 @@
-/root/myapp/java/websocket-client/src/main/java/TestClient.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/config/MyConfig.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/repository/ThisDevice.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/websocket/WebSocketInputStream.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/repository/UsersSessionManager.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/utils/exceptions/MyOtherExceptions.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/repository/UserSession.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/utils/HttpUtils.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/utils/UtilsLayer.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/services/BusinessLogicLayer.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/services/HttpResponse.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/websocket/WebSocketLayer.java
+/home/ramanzes/myapp/Java/websocket-client/src/main/java/services/HttpRequest.java
